@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: haq
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL # a Postgres link; free Render disks do not keep a SQLite file
+        sync: false

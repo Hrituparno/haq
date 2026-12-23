@@ -11,6 +11,8 @@ from .models import Kind, nice_date, rupees
 def letter(c: Case, today: date) -> dict | None:
     """The letter that fits the case now, or None when there is nothing to send."""
     now = status(c, today)
+    if now not in (Status.OVERDUE, Status.NO_DATE, Status.ESCALATE, Status.COMPENSATION):
+        return None
     shop = kind(c) is Kind.SHOPPING_REFUND
     who = c.party or ("the shop" if shop else "the payee")
     amount = rupees(c.amount_paise or 0)

@@ -1,0 +1,68 @@
+export type Rule = { title: string; plain: string; source: string; url: string };
+export type Step = { tool: string; summary: string; ok: boolean };
+export type Status = "needs_info" | "no_date" | "waiting" | "overdue" | "complained" | "escalate" | "escalated" | "compensation" | "closed";
+export type Case = {
+  id: string; kind: string; status: Status; party: string | null; reference: string | null;
+  amount: string | null; amount_paise: number; event_date: string; date_assumed: boolean; due: string | null;
+  days_late: number; compensation: string; compensation_paise: number; question: "payee" | "amount" | "promise" | null;
+  complained_on: string | null; refunded_on: string | null; can_escalate_from: string | null;
+  rule: Rule | null; higher: Rule; letter: { to: string; subject: string; body: string } | null;
+  message: string; trace: Step[]; events: { on: string; text: string }[];
+};
+export type Book = { today: string; days_ahead: number; cases: Case[] };
+export type Outcome = {
+  outcome: "scam" | "not_a_claim" | "needs_info" | "case" | "money_back"; trace: Step[]; reasons: string[];
+  injection: boolean; case: Case | null; match: Case | null; duplicate: boolean; arrived_on: string | null;
+};
+type Checks = Record<string, { hit: number; of: number }>;
+export type Accuracy = { reader: string; dev: { messages: number; checks: Checks }; heldout: { messages: number; checks: Checks } };
+
+let memoryKey = "";
+function key(): string {
+  if (memoryKey) return memoryKey;
+  try { memoryKey = localStorage.getItem("haq-key") ?? ""; } catch { /* storage blocked: key lasts for this visit */ }
+  if (!memoryKey) {
+    memoryKey = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("haq-key", memoryKey); } catch { /* as above */ }
+  }
+  return memoryKey;
+}
+
+async function call(path: string, method = "GET", body?: unknown): Promise<Response> {
+  const form = body instanceof FormData;
+  let r: Response;
+  try {
+    r = await fetch(`/api${path}`, {
+      method,
+      headers: { "X-Workspace": key(), ...(body && !form ? { "Content-Type": "application/json" } : {}) },
+      body: form ? body : body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Can't reach Haq. Check your connection and try again.");
+  }
+  if (!r.ok) {
+    const detail = await r.json().then((d) => d.detail).catch(() => null);
+    throw new Error(typeof detail === "string" ? detail : r.status === 422 ? "Something in that entry isn't valid. Check it and try again." : "Haq hit a problem. Try again in a minute.");
+  }
+  return r;
+}
+const json = <T,>(path: string, method?: string, body?: unknown) => call(path, method, body).then((r) => r.json() as Promise<T>);
+
+export const api = {
+  book: () => json<Book>("/cases"),
+  send: (text: string, received_on?: string) => json<Outcome>("/messages", "POST", { text, received_on: received_on || null }),
+  screenshot: (file: File) => { const f = new FormData(); f.append("file", file); return json<{ text: string }>("/screenshots", "POST", f); },
+  manual: (body: object) => json<Case>("/cases", "POST", body),
+  answer: (id: string, value: string) => json<Case>(`/cases/${id}/answer`, "POST", { value }),
+  mark: (id: string, what: string, on?: string) => json<Case>(`/cases/${id}/mark`, "POST", { what, on: on || null }),
+  remove: (id: string) => call(`/cases/${id}`, "DELETE"),
+  clock: (days: number) => json<Book>("/clock", "POST", { days }),
+  wipe: () => call("/workspace", "DELETE"),
+  reminder: (id: string) => call(`/cases/${id}/reminder.ics`).then((r) => r.blob()),
+  accuracy: () => json<Accuracy>("/accuracy"),
+};
+
+export const day = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+export const money = (paise: number) =>
+  "₹" + (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 });

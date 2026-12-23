@@ -86,3 +86,11 @@ def test_manual_case_uses_the_same_rules(web):
     assert c["amount"] == "₹640.50" and (date.fromisoformat(c["due"]) - date.fromisoformat(day)).days == 5
     assert web.post("/api/cases", json=body | {"event_date": "2099-01-01"}).status_code == 422
     assert web.post("/api/cases", json=body | {"amount_rupees": 0}).status_code == 422
+
+
+def test_unclear_payee_is_asked_and_answered(web):
+    text = "INR 750.00 debited from A/c XX1234 by UPI. Transaction declined. Ref 635600001111"
+    c = web.post("/api/messages", json={"text": text}).json()["case"]
+    assert (c["status"], c["question"], c["letter"], c["due"]) == ("needs_info", "payee", None, None)
+    assert web.post(f"/api/cases/{c['id']}/answer", json={"value": "alien"}).status_code == 422
+    assert web.post(f"/api/cases/{c['id']}/answer", json={"value": "shop"}).json()["status"] == "waiting"

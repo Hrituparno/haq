@@ -44,7 +44,8 @@ _OTHER_RAIL = re.compile(r"\b(neft|rtgs|imps|atm|credit card|debit card|cheque|n
 _FAILED = re.compile(
     r"\bfail(?:ed|ure|s)?\b|unsuccessful|\bin ?complete\b|\b(?:is|still|under) process(?:ing)?\b|"
     r"\b(?:could|can|was|is)\s?(?:not|n'?t)\s+(?:be\s+)?(?:completed?|processed|confirm(?:ed)?|gone|go)\b|"
-    r"\b(?:never|didn'?t|did not)\s+(?:arrive|land|come|show up|turn up|clear)(?:ed)?\b|\bdeclined\b|\btimed? ?out\b|\bstuck\b|\bpending\b|"
+    r"\b(?:never|didn'?t|did not)\s+(?:arrive|land|come|show up|turn up|clear)(?:ed)?\b|"
+    r"\bdeclined\b|\btimed? ?out\b|\bstuck\b|\bpending\b|"
     r"\b(?:not|never|didn'?t|did not|hasn'?t|has not|wasn'?t)\s+(?:been\s+|yet\s+)?"
     r"(?:credited|received?|get|got|reach(?:ed)?|gone|go|completed?|processed|confirm(?:ed)?)|"
     r"\bnahi+n?\s+(?:mil[aei]|a+y[aei]|gay[aei]|pahun?ch[aei]|hu[aei])", re.I)
@@ -57,7 +58,8 @@ _FUTURE = re.compile(
     r"\b(will|shall|to be|should|expected|initiated|within|would|soon|may take|takes?|processing)\b", re.I)
 _BACK = re.compile(
     r"\b(?:refund|reversal|reversed|refunded|returned)\b[^.]{0,60}\b(?:credited|received|successful|completed)\b|"
-    r"\bcredited\b.{0,80}\b(?:refund|reversal|reversed|rev)\b|\breturned to your (?:bank |a/?c |account)|\b(?:has|have) been (?:reversed|refunded)\b|"
+    r"\bcredited\b.{0,80}\b(?:refund|reversal|reversed|rev)\b|\breturned to your (?:bank |a/?c |account)|"
+    r"\b(?:has|have) been (?:reversed|refunded)\b|"
     r"\b(?:is|was|been) reversed\b|\bgot (?:my|the) (?:refund|money back)\b", re.I)
 _NOT_BACK = re.compile(r"\b(?:not|never|nahi+n?)\b[^.]{0,20}\b(?:credited|received|refunded|reversed|returned|mil[ae])\b", re.I)
 _REFUND = re.compile(r"\brefund(?:ed|s|ing)?\b|\bmoney back\b", re.I)

@@ -6,7 +6,8 @@ from pydantic import BaseModel
 
 _SECRET = re.compile(r"\b(?:enter|share|send|give|provide|tell|confirm|type|submit|put|dalo|daalo|batao|bataye)\b"
                      r"[^.!?]{0,40}\b(?:upi pin|m?pin|otp|cvv|password|card (?:number|details))\b"
-                     r"|\b(?:upi pin|m?pin|otp|cvv)\b[^.!?]{0,20}\b(?:da+l(?:o|e|en|iye)?|bata(?:o|ye|iye|en|do)?|bhej(?:o|e|en|iye)?|share kar)", re.I)
+                     r"|\b(?:upi pin|m?pin|otp|cvv)\b[^.!?]{0,20}\b"
+                     r"(?:da+l(?:o|e|en|iye)?|bata(?:o|ye|iye|en|do)?|bhej(?:o|e|en|iye)?|share kar)", re.I)
 _NEGATED = re.compile(r"\b(?:never|do not|don'?t|not|nobody|no one|mat|na)\b[^.!?]{0,30}$", re.I)
 _REMOTE = re.compile(r"\b(anydesk|any desk|teamviewer|quick ?support|rustdesk|screen ?shar\w*)\b", re.I)
 _COLLECT = re.compile(r"\b(?:accept|approve|scan)\b[^.!?]{0,40}\b(?:request|qr|code|mandate)\b[^.!?]{0,60}"
