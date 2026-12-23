@@ -1,0 +1,88 @@
+import io
+import uuid
+from datetime import date, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from haq.api import app
+
+UPI = "Rs 2000 debited to Rahul via UPI but failed. Ref 635212345678"
+
+
+@pytest.fixture
+def web():
+    return TestClient(app, headers={"X-Workspace": str(uuid.uuid4())})
+
+
+def test_case_moves_with_the_clock(web):
+    case = web.post("/api/messages", json={"text": UPI}).json()["case"]
+    assert case["status"] == "waiting" and case["date_assumed"]
+    later = web.post("/api/clock", json={"days": 5}).json()["cases"][0]
+    assert (later["status"], later["compensation"], later["days_late"]) == ("overdue", "₹400", 4)
+    assert later["letter"]["to"] == "Your bank or UPI app"
+    assert len(web.get("/api/cases").json()["cases"][0]["events"]) == 3  # reading twice adds nothing
+
+
+def test_workspaces_cannot_see_each_other(web):
+    case = web.post("/api/messages", json={"text": UPI}).json()["case"]
+    other = {"X-Workspace": str(uuid.uuid4())}
+    assert web.get("/api/cases", headers=other).json()["cases"] == []
+    assert web.delete(f"/api/cases/{case['id']}", headers=other).status_code == 404
+    assert web.post(f"/api/cases/{case['id']}/mark", json={"what": "refunded"}, headers=other).status_code == 404
+    assert web.get(f"/api/cases/{case['id']}/reminder.ics", headers=other).status_code == 404
+
+
+def test_key_is_required():
+    assert TestClient(app).get("/api/cases").status_code == 400
+
+
+def test_scam_saves_nothing(web):
+    out = web.post("/api/messages", json={"text": "Enter your UPI PIN to get refund of Rs 500"}).json()
+    assert out["outcome"] == "scam" and out["reasons"] and web.get("/api/cases").json()["cases"] == []
+
+
+def test_same_message_twice_is_one_case(web):
+    web.post("/api/messages", json={"text": UPI})
+    assert web.post("/api/messages", json={"text": UPI}).json()["duplicate"]
+    assert len(web.get("/api/cases").json()["cases"]) == 1
+
+
+def test_money_back_points_to_the_case_but_does_not_close_it(web):
+    case = web.post("/api/messages", json={"text": UPI}).json()["case"]
+    out = web.post("/api/messages", json={"text": "Rs 2000 credited to your A/c towards UPI reversal"}).json()
+    assert out["match"]["id"] == case["id"] and out["match"]["status"] == "waiting"
+
+
+def test_reminder(web):
+    case = web.post("/api/messages", json={"text": UPI}).json()["case"]
+    body = web.get(f"/api/cases/{case['id']}/reminder.ics").text
+    due = date.fromisoformat(case["due"]) + timedelta(days=1)
+    assert f"DTSTART;VALUE=DATE:{due:%Y%m%d}" in body and "₹2\\,000" in body
+
+
+def test_delete_everything(web):
+    web.post("/api/messages", json={"text": UPI})
+    assert web.delete("/api/workspace").status_code == 204
+    assert web.get("/api/cases").json()["cases"] == []
+
+
+def test_screenshot(web):
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", (1100, 160), "white")
+    ImageDraw.Draw(img).text((20, 50), "Rs 2000 debited to Rahul via UPI but failed", "black", ImageFont.load_default(40))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    out = web.post("/api/screenshots", files={"file": ("a.png", buf.getvalue())})
+    assert "Rs 2000 debited to Rahul" in out.json()["text"]
+    assert web.post("/api/screenshots", files={"file": ("a.png", b"not an image")}).status_code == 415
+
+
+def test_manual_case_uses_the_same_rules(web):
+    day = web.get("/api/cases").json()["today"]
+    body = {"kind": "upi_merchant", "amount_rupees": 640.5, "event_date": day, "party": "Tea stall"}
+    c = web.post("/api/cases", json=body).json()
+    assert c["amount"] == "₹640.50" and (date.fromisoformat(c["due"]) - date.fromisoformat(day)).days == 5
+    assert web.post("/api/cases", json=body | {"event_date": "2099-01-01"}).status_code == 422
+    assert web.post("/api/cases", json=body | {"amount_rupees": 0}).status_code == 422

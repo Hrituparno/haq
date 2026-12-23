@@ -1,0 +1,157 @@
+"""The life of a case. Status is worked out from facts and today's date, never stored as truth."""
+
+from datetime import date
+from enum import StrEnum
+
+from . import rules
+from .agent import State
+from .db import Case, Event
+from .models import Kind, Reading, nice_date, rupees
+
+
+class Status(StrEnum):
+    NEEDS_INFO = "needs_info"
+    NO_DATE = "no_date"  # shop gave no refund date
+    WAITING = "waiting"
+    OVERDUE = "overdue"
+    COMPLAINED = "complained"
+    ESCALATE = "escalate"
+    ESCALATED = "escalated"
+    COMPENSATION = "compensation"  # money came back late, ₹100 a day may still be owed
+    CLOSED = "closed"
+
+
+_EVENT = {
+    Status.WAITING: "Watching for the money.",
+    Status.OVERDUE: "The deadline passed. A complaint is ready for you to check.",
+    Status.ESCALATE: "No resolution after a full month. You can take this higher.",
+    Status.COMPENSATION: "The money came back late, so compensation may still be owed.",
+    Status.CLOSED: "Case closed.",
+}
+
+
+def kind(c: Case) -> Kind:
+    return Kind(c.kind)
+
+
+def owed(c: Case, today: date) -> int:
+    """Possible compensation. It stops growing on the day the money comes back."""
+    if c.question:
+        return 0
+    return rules.compensation(kind(c), c.due, min(c.refunded_on or today, today))
+
+
+def status(c: Case, today: date) -> Status:
+    if c.question:
+        return Status.NEEDS_INFO
+    if c.refunded_on:
+        return Status.COMPENSATION if owed(c, today) and not c.compensated_on else Status.CLOSED
+    if c.escalated_on:
+        return Status.ESCALATED
+    if c.complained_on:
+        return Status.ESCALATE if today >= rules.can_escalate_from(kind(c), c.complained_on) else Status.COMPLAINED
+    if c.due is None:
+        return Status.NO_DATE
+    return Status.OVERDUE if today > c.due else Status.WAITING
+
+
+def log(c: Case, on: date, text: str) -> None:
+    c.events.append(Event(on=on, text=text))
+
+
+def refresh(c: Case, today: date) -> Status:
+    """Note a change of status once, on the day it is first seen."""
+    now = status(c, today)
+    if now != c.last_status:
+        c.last_status = now
+        if now in _EVENT:
+            log(c, today, _EVENT[now])
+    return now
+
+
+def open_case(workspace: str, s: State) -> Case:
+    r = s.reading
+    assert r and r.event_date
+    c = Case(workspace=workspace, message=s.text, kind=r.kind, amount_paise=r.amount_paise, event_date=r.event_date,
+             date_assumed=s.date_assumed, party=(r.party or "")[:120] or None, reference=(r.reference or "")[:60] or None,
+             due=s.due, question=s.question, trace=[t.model_dump() for t in s.trace],
+             promise=r.model_dump(mode="json", include={"promised_days", "promised_working_days", "promised_by"}))
+    log(c, s.today, "Case opened.")
+    refresh(c, s.today)
+    return c
+
+
+def next_question(c: Case) -> str | None:
+    if c.kind == Kind.UPI_UNKNOWN:
+        return "payee"
+    return "amount" if c.amount_paise is None else None
+
+
+def answer(c: Case, value: str, today: date) -> None:
+    """Record the user's answer to the open question. Raises ValueError with a message for the user."""
+    value = value.strip()
+    if c.question == "payee":
+        if value not in ("person", "shop"):
+            raise ValueError("Choose a person or a shop.")
+        c.kind = Kind.UPI_TRANSFER if value == "person" else Kind.UPI_MERCHANT
+        log(c, today, f"You said this was paid to a {value}.")
+    elif c.question == "amount":
+        try:
+            paise = round(float(value.replace(",", "").removeprefix("₹")) * 100)
+        except (ValueError, OverflowError):
+            paise = 0
+        if not 0 < paise <= 10**10:
+            raise ValueError("Enter the amount in rupees, for example 1499.")
+        c.amount_paise = paise
+        log(c, today, f"You said the amount was {rupees(paise)}.")
+        if c.kind == Kind.SHOPPING_REFUND and not any((c.promise or {}).get(k) for k in ("promised_days", "promised_by")):
+            c.question = "promise"
+            return
+    elif c.question == "promise":
+        if value == "none":
+            log(c, today, "You said the shop gave no date.")
+        else:
+            try:
+                by = date.fromisoformat(value)
+            except ValueError:
+                raise ValueError("Pick the date the shop gave you, or say it gave none.") from None
+            if by < c.event_date:
+                raise ValueError("That date is before the refund was started.")
+            c.promise = {"promised_by": by.isoformat()}
+            log(c, today, f"You said the shop promised the money by {nice_date(by)}.")
+        c.question = None
+    else:
+        raise ValueError("This case has no open question.")
+    if c.question != "promise":
+        c.question = next_question(c) if c.question else None
+    if not c.question:
+        c.due = rules.deadline(kind(c), c.event_date, Reading(kind=kind(c), **(c.promise or {})))
+    refresh(c, today)
+
+
+def _check_day(c: Case, on: date, today: date) -> None:
+    if on > today:
+        raise ValueError("That date is in the future.")
+    if on < c.event_date:
+        raise ValueError("That date is before the payment.")
+
+
+def mark(c: Case, what: str, on: date, today: date) -> None:
+    """Record something the user did or saw. Raises ValueError when it does not fit the case."""
+    now = status(c, today)
+    _check_day(c, on, today)
+    if what == "complained" and now in (Status.OVERDUE, Status.NO_DATE):
+        c.complained_on = on
+        log(c, on, "You sent the complaint.")
+    elif what == "escalated" and now is Status.ESCALATE:
+        c.escalated_on = on
+        log(c, on, "You took the complaint higher.")
+    elif what == "refunded" and not c.refunded_on and now is not Status.NEEDS_INFO:
+        c.refunded_on = on
+        log(c, on, "The money came back.")
+    elif what == "compensated" and now is Status.COMPENSATION:
+        c.compensated_on = on
+        log(c, on, "You received the compensation.")
+    else:
+        raise ValueError("That step does not fit this case right now.")
+    refresh(c, today)

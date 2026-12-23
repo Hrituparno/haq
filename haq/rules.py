@@ -1,0 +1,119 @@
+"""The rules Haq applies, their sources, and every date and money calculation.
+
+No language model is involved in this file.
+"""
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from .models import Kind, Reading
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    title: str
+    plain: str
+    source: str
+    url: str
+    days: int | None  # calendar days after the payment; None: the shop's own promise
+    daily_paise: int = 0
+
+
+_TAT = "RBI circular DPSS.CO.PD No.629/02.01.014/2019-20, 20 September 2019"
+_TAT_URL = "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11693"
+
+RULES = {
+    Kind.UPI_TRANSFER: Rule(
+        "upi-transfer",
+        "Failed UPI transfer to a person",
+        "If your account was debited and the other person was not credited, the money must come "
+        "back within 1 day of the payment. After that the bank owes you ₹100 for each day of delay, "
+        "without you having to ask.",
+        _TAT,
+        _TAT_URL,
+        1,
+        100_00,
+    ),
+    Kind.UPI_MERCHANT: Rule(
+        "upi-merchant",
+        "Failed UPI payment to a shop",
+        "If your account was debited and the shop got no confirmation, the money must come back "
+        "within 5 days of the payment. After that the bank owes you ₹100 for each day of delay, "
+        "without you having to ask.",
+        _TAT,
+        _TAT_URL,
+        5,
+        100_00,
+    ),
+    Kind.SHOPPING_REFUND: Rule(
+        "shopping-refund",
+        "Refund from an online shop",
+        "Shops must pay accepted refunds within a reasonable time. No fixed number of days is set, "
+        "so Haq holds the shop to the date it gave you. There is no fixed daily compensation.",
+        "Consumer Protection (E-Commerce) Rules, 2020",
+        "https://fcainfoweb.nic.in/PMS/writereaddata/2021_LS_B_1317.pdf",
+        None,
+    ),
+}
+
+OMBUDSMAN = Rule(
+    "rbi-ombudsman",
+    "RBI Ombudsman",
+    "Complain to your bank first. If 30 days pass without a reply, or you are not satisfied with "
+    "the reply, you can complain to the RBI Ombudsman for free.",
+    "Reserve Bank - Integrated Ombudsman Scheme, 2026",
+    "https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=153",
+    30,
+)
+
+HELPLINE = Rule(
+    "consumer-helpline",
+    "National Consumer Helpline",
+    "A shop's grievance officer must acknowledge a complaint within 48 hours and settle it within "
+    "one month. If that fails, take it to the National Consumer Helpline.",
+    "Consumer Protection (E-Commerce) Rules, 2020",
+    "https://consumerhelpline.gov.in/",
+    30,
+)
+
+
+def add_working_days(start: date, days: int) -> date:
+    """Monday to Friday. Bank holidays are not counted, so the true date can be later."""
+    d = start
+    while days > 0:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            days -= 1
+    return d
+
+
+def deadline(kind: Kind, event: date, reading: Reading | None = None) -> date | None:
+    """Last day the money can arrive on time."""
+    rule = RULES[kind]
+    if rule.days is not None:
+        return event + timedelta(days=rule.days)
+    if reading is None:
+        return None
+    if reading.promised_by:
+        return reading.promised_by
+    if reading.promised_days is None:
+        return None
+    if reading.promised_working_days:
+        return add_working_days(event, reading.promised_days)
+    return event + timedelta(days=reading.promised_days)
+
+
+def days_late(due: date | None, on: date) -> int:
+    return max(0, (on - due).days) if due else 0
+
+
+def compensation(kind: Kind, due: date | None, on: date) -> int:
+    """Compensation in paise built up by `on`. For a late refund, pass the day it arrived."""
+    return days_late(due, on) * RULES[kind].daily_paise
+
+
+def can_escalate_from(kind: Kind, complained_on: date) -> date:
+    """First day the next authority will accept the complaint: after 30 (or 31) full days."""
+    wait = 31 if kind is Kind.SHOPPING_REFUND else 30
+    return complained_on + timedelta(days=wait + 1)

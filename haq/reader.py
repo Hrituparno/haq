@@ -1,0 +1,211 @@
+"""The built-in reader: turns a message into a Reading without a language model.
+
+It is the default on free hosting, the fallback when a model fails, and the
+baseline a model has to beat in evals/.
+"""
+
+import re
+from datetime import date, timedelta
+
+from .models import Kind, Reading
+
+_MONTHS = {m: i for i, m in enumerate(
+    "jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+_MON = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+
+_NUM = r"(\d[\d,]*(?:\.\d{1,2})?)"
+_AMOUNT = re.compile(
+    rf"(?:₹|\brs\.?|\binr|\brupees\b)\s*{_NUM}|\b{_NUM}\s*(?:/-|rs\b|inr\b|rupees\b|rupa(?:ye|iye|y)\b|bucks\b)", re.I)
+_NOT_THE_AMOUNT = re.compile(
+    r"\b(bal|balance|limit|cashback|voucher|coupon|discount|charge|charges|fee|off|worth)\b[^.;]{0,18}$", re.I)
+
+_DATES = [
+    (re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"), "ymd"),
+    (re.compile(r"\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b"), "dmy"),
+    (re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?[-\s]*{_MON}(?:[-\s,]*(\d{{4}}|\d{{2}})(?![\d:]))?", re.I), "dMy"),
+    (re.compile(rf"\b{_MON}\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s*(\d{{4}}))?", re.I), "Mdy"),
+]
+_DUE_BEFORE = re.compile(r"\b(by|before|latest|on or before|till|until)\s*$", re.I)
+
+_REFERENCE = re.compile(
+    r"\b(?:upi\s*ref|utr|rrn|ref(?:erence)?|txn|transaction|order)\b"
+    r"[\s.:#-]*(?:no|number|id)?[\s.:#-]*(?:is\s+)?([A-Z0-9][A-Z0-9-]{5,})", re.I)
+_PROMISE = re.compile(
+    r"(\d{1,2})(?:\s*(?:-|–|to)\s*(\d{1,2}))?\s*(working|business|bank|banking)?\s*(days?|din|hours?|hrs|ghante)\b", re.I)
+
+SHOPS = ("amazon|flipkart|myntra|meesho|ajio|nykaa|swiggy|zomato|zepto|blinkit|bigbasket|jiomart|"
+         "tata cliq|snapdeal|croma|firstcry|lenskart|bookmyshow|makemytrip|irctc|redbus|uber|ola|"
+         "rapido|dmart|reliance digital|decathlon|pepperfry|instamart")
+_SHOP = re.compile(rf"\b({SHOPS})\b", re.I)
+
+_UPI = re.compile(r"\b(upi|gpay|google pay|phonepe|phone pe|paytm|bhim|vpa)\b|[\w.]+@[a-z]{2,}\b(?!\.)", re.I)
+_TRANSFER = re.compile(r"\btransfer(?:red)?\b", re.I)
+_OTHER_RAIL = re.compile(r"\b(neft|rtgs|imps|atm|credit card|debit card|cheque|net ?banking)\b", re.I)
+_FAILED = re.compile(
+    r"\bfail(?:ed|ure|s)?\b|unsuccessful|\bin ?complete\b|\b(?:is|still|under) process(?:ing)?\b|"
+    r"\b(?:could|can|was|is)\s?(?:not|n'?t)\s+(?:be\s+)?(?:completed?|processed|confirm(?:ed)?|gone|go)\b|"
+    r"\b(?:never|didn'?t|did not)\s+(?:arrive|land|come|show up|turn up|clear)(?:ed)?\b|\bdeclined\b|\btimed? ?out\b|\bstuck\b|\bpending\b|"
+    r"\b(?:not|never|didn'?t|did not|hasn'?t|has not|wasn'?t)\s+(?:been\s+|yet\s+)?"
+    r"(?:credited|received?|get|got|reach(?:ed)?|gone|go|completed?|processed|confirm(?:ed)?)|"
+    r"\bnahi+n?\s+(?:mil[aei]|a+y[aei]|gay[aei]|pahun?ch[aei]|hu[aei])", re.I)
+_DEBITED = re.compile(
+    r"\b(debited|deducted|cut|sent|paid|debit|transferred)\b|\bkat\s?(?:gay?[aei]|gaye|liya|liye)\b", re.I)
+_NO_DEBIT = re.compile(
+    r"\b(?:no (?:amount|money)|(?:amount|money|account)[^.]{0,20}\bnot)\b[^.]{0,25}\b(?:debited|deducted)"
+    r"|\bnot (?:been )?(?:debited|deducted)", re.I)
+_FUTURE = re.compile(
+    r"\b(will|shall|to be|should|expected|initiated|within|would|soon|may take|takes?|processing)\b", re.I)
+_BACK = re.compile(
+    r"\b(?:refund|reversal|reversed|refunded|returned)\b[^.]{0,60}\b(?:credited|received|successful|completed)\b|"
+    r"\bcredited\b.{0,80}\b(?:refund|reversal|reversed|rev)\b|\breturned to your (?:bank |a/?c |account)|\b(?:has|have) been (?:reversed|refunded)\b|"
+    r"\b(?:is|was|been) reversed\b|\bgot (?:my|the) (?:refund|money back)\b", re.I)
+_NOT_BACK = re.compile(r"\b(?:not|never|nahi+n?)\b[^.]{0,20}\b(?:credited|received|refunded|reversed|returned|mil[ae])\b", re.I)
+_REFUND = re.compile(r"\brefund(?:ed|s|ing)?\b|\bmoney back\b", re.I)
+_SHOPPING = re.compile(
+    r"\b(order|return(?:ed)?|cancel(?:led|lation|ed)?|item|product|seller|booking|ticket|delivery|shop|store)\b", re.I)
+_TO_SHOP = re.compile(
+    r"\b(merchant|shop|store|restaurant|cafe|canteen|petrol|pump|medical|pharmacy|kirana|recharge|bill|order|"
+    r"mart|traders|enterprises|supermarket|hotel|checkout|dukaan|dukan)\b", re.I)
+_TO_PERSON = re.compile(
+    r"\b(friend|brother|sister|mother|father|mom|mum|dad|landlord|roommate|flatmate|cousin|uncle|aunty|bhai|bhaiya|didi|mummy|papa|maa|wife|husband|son|daughter|colleague|teacher|maid|tenant|"
+    r"beneficiary|payee|receiver|recipient)\b", re.I)
+_PROMO = re.compile(r"\b(offer|sale|win|flat|upto|up to|coupon|subscribe|loan|apply now|pre-?approved)\b", re.I)
+
+_NAME = r"([A-Z][A-Za-z&'.]*(?:\s+[A-Z][A-Za-z&']*){0,3})(?![/\w])"
+_PARTY = [
+    re.compile(r"\b(?:to|vpa|at)\s+(?:vpa\s+)?([\w.-]+@[a-z]+)\b", re.I),
+    re.compile(rf"\b(?:[Tt]o|[Tt]owards)\s+(?:my\s+\w+\s+|M/s\.?\s+)?{_NAME}"),
+    re.compile(rf"{_NAME} (?:is |was |has )?(?:not|never) (?:been |yet )?(?:credited|received|paid)"),
+    re.compile(rf"\b(?:[Aa]t|[Ff]rom|[Bb]y)\s+{_NAME}"),
+    re.compile(r"\b(?:to|at)\s+((?:my|the)\s+\w+)", re.I),
+]
+_NOT_A_NAME = re.compile(
+    r"^(upi|a/?c|ac|account|bank|your|rs|inr|the bank|vpa|imps|neft|ref|the account|sbi|hdfc|icici|axis|kotak|pnb|"
+    r"my account|my bank|the beneficiary|the merchant|source|original|" + "|".join(_MONTHS) + r")\b", re.I)
+
+
+def amounts(text: str) -> list[int]:
+    """Amounts in paise, best candidate first. Balances, fees and offers are left out."""
+    found = []
+    for m in _AMOUNT.finditer(text):
+        if _NOT_THE_AMOUNT.search(text[max(0, m.start() - 30):m.start()]):
+            continue
+        value = (m.group(1) or m.group(2)).replace(",", "").rstrip(".")
+        paise = round(float(value) * 100)
+        if paise > 0:
+            found.append(paise)
+    return found
+
+
+def dates(text: str, received: date) -> list[tuple[date, bool]]:
+    """Dates written in the text, in order, as (date, is_a_due_date)."""
+    hits: list[tuple[int, int, date, bool]] = []
+    for pattern, order in _DATES:
+        for m in pattern.finditer(text):
+            if any(m.start() < e and s < m.end() for s, e, _, _ in hits):
+                continue
+            g = m.groups()
+            try:
+                if order == "ymd":
+                    y, mo, d = int(g[0]), int(g[1]), int(g[2])
+                elif order == "dmy":
+                    d, mo, y = int(g[0]), int(g[1]), int(g[2])
+                elif order == "dMy":
+                    d, mo, y = int(g[0]), _MONTHS[g[1].lower()[:3]], int(g[2] or 0)
+                else:
+                    d, mo, y = int(g[1]), _MONTHS[g[0].lower()[:3]], int(g[2] or 0)
+                due = bool(_DUE_BEFORE.search(text[max(0, m.start() - 15):m.start()]))
+                if y == 0:
+                    value = date(received.year, mo, d)
+                    if due and value < received - timedelta(days=180):
+                        value = date(received.year + 1, mo, d)
+                    elif not due and value > received + timedelta(days=1):
+                        value = date(received.year - 1, mo, d)
+                else:
+                    value = date(y + 2000 if y < 100 else y, mo, d)
+            except ValueError:
+                continue
+            hits.append((m.start(), m.end(), value, due))
+    # Hindi "kal" means both yesterday and tomorrow, so it needs a past-tense verb nearby.
+    past = r"yesterday|kal(?=[^.]{0,60}\b(?:tha|thi|the|kiya|kiye|bheja|bheje|kat)\b)|\bthe kal\b"
+    for word, back in ((past, 1), (r"today|aaj", 0)):
+        if m := re.search(rf"\b(?:{word})\b", text, re.I):
+            hits.append((m.start(), m.end(), received - timedelta(days=back), False))
+    return [(d, due) for _, _, d, due in sorted(hits)]
+
+
+def promise(text: str) -> tuple[int, bool] | None:
+    """The longest wait the message promises, as (days, are_working_days)."""
+    for m in _PROMISE.finditer(text):
+        before = text[max(0, m.start() - 60):m.start()]
+        if re.search(r"\b(within|in|takes?|expected|next|wait)\b", before, re.I) or re.match(
+                r"\s*(me|mein|mai)\b", text[m.end():], re.I):
+            n = int(m.group(2) or m.group(1))
+            if m.group(4).lower().startswith(("h", "g")):
+                n = max(1, -(-n // 24))
+            return n, bool(m.group(3))
+    return None
+
+
+def reference(text: str) -> str | None:
+    for m in _REFERENCE.finditer(text):
+        if sum(c.isdigit() for c in m.group(1)) >= 4:
+            return m.group(1).strip("-")
+    return None
+
+
+def party(text: str) -> str | None:
+    if m := _SHOP.search(text):
+        return m.group(1)
+    for pattern in _PARTY:
+        for m in pattern.finditer(text):
+            name = m.group(1).strip(" .")
+            if len(name) > 1 and not _NOT_A_NAME.match(name):
+                return name
+    return None
+
+
+def kind_of(text: str) -> Kind:
+    failed = bool(_FAILED.search(text))
+    upi = bool(_UPI.search(text) or (_TRANSFER.search(text) and not _OTHER_RAIL.search(text)))
+    if _NO_DEBIT.search(text):
+        return Kind.NOT_A_CLAIM
+    if _BACK.search(text) and not _FUTURE.search(text) and not _NOT_BACK.search(text):
+        return Kind.MONEY_BACK
+    shop = bool(_SHOP.search(text))
+    if _REFUND.search(text) and (shop or _SHOPPING.search(text)) and not (upi and failed):
+        return Kind.NOT_A_CLAIM if _PROMO.search(text) and not reference(text) else Kind.SHOPPING_REFUND
+    if upi and failed and _DEBITED.search(text):
+        if shop or _TO_SHOP.search(text):
+            return Kind.UPI_MERCHANT
+        who = party(text)
+        if _TO_PERSON.search(text) or (who and "@" not in who):
+            return Kind.UPI_TRANSFER
+        return Kind.UPI_UNKNOWN
+    return Kind.NOT_A_CLAIM
+
+
+def read(text: str, received: date) -> Reading:
+    kind = kind_of(text)
+    if kind is Kind.NOT_A_CLAIM:
+        return Reading(kind=kind)
+    money, when = amounts(text), dates(text, received)
+    r = Reading(
+        kind=kind,
+        amount_paise=money[0] if money else None,
+        event_date=next((d for d, due in when if not due and d <= received + timedelta(days=1)), None),
+        party=party(text),
+        reference=reference(text),
+    )
+    if kind is Kind.SHOPPING_REFUND:
+        r.promised_by = next((d for d, due in when if due), None)
+        if not r.promised_by and (p := promise(text)):
+            r.promised_days, r.promised_working_days = p
+    return r
+
+
+class BuiltInReader:
+    name = "built-in reader"
+
+    def read(self, text: str, received: date) -> Reading:
+        return read(text, received)
