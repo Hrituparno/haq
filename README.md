@@ -4,7 +4,7 @@ An AI agent that catches money you are owed and forgot to chase.
 
 A UPI payment fails after your account is debited. A shop says "refund in 5-7 days" and goes quiet. Paste the message, and Haq works out who owes you, finds the official rule, watches the deadline and prepares the complaint. You check it and send it.
 
-![Haq showing four cases in the ledger](docs/images/ledger.png)
+![Haq on a phone: home, a late payment, and a blocked scam](docs/images/app.png)
 
 ## How it works
 

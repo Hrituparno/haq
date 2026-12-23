@@ -53,3 +53,4 @@ Sources are stored with each rule in `haq/rules.py`.
 - Haq prepares letters; the user sends them and tells Haq. No outbound channel exists.
 - Each browser gets a random private workspace key. No sign-up, and one button deletes everything.
 - One container serves the API and the web app, so it fits a single free host.
+- The interface follows habits people already have from payment apps: amount first, quick actions, a list of names, a progress line and sheets. The colours, icons and logo are Haq's own, so it cannot be mistaken for a bank or payment app.
