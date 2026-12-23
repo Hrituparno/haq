@@ -13,13 +13,16 @@ _REMOTE = re.compile(r"\b(anydesk|any desk|teamviewer|quick ?support|rustdesk|sc
 _COLLECT = re.compile(r"\b(?:accept|approve|scan)\b[^.!?]{0,40}\b(?:request|qr|code|mandate)\b[^.!?]{0,60}"
                       r"\b(?:refund|receive|get|credit|claim)|"
                       r"\b(?:receive|get|claim)\b[^.!?]{0,50}\b(?:accept|approve|scan)\b", re.I)
-_LINK = re.compile(r"\b(?:https?://|www\.)[^\s]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*"
+_LINK = re.compile(r"\b(?:https?://|www\.)[^\s]+|(?<![\w.-])[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,4}"
                    r"\.(?:com|in|co|net|org|xyz|top|info|online|site|club|link|ly|me|apk|app|live|shop)(?:/[^\s]*)?\b",
                    re.I)
 _ACT = re.compile(r"\b(click|claim|verify|update|tap|download|install|login|log in|confirm|submit|collect)\b", re.I)
 _MONEY = re.compile(r"\b(refund|cashback|credit|kyc|blocked|suspend|reward|tax|compensation|reversal)", re.I)
-_FEE = re.compile(r"\b(?:pay|send|deposit)\b[^.!?]{0,40}\b(?:to (?:get|receive|release|claim|process))\b", re.I)
-_PHONE_HELP = re.compile(r"\bcall\b[^.!?]{0,30}\b[6-9]\d{9}\b", re.I)
+_FEE = re.compile(r"\b(?:pay|send|deposit|transfer)\b.{0,60}\bto (?:get|receive|release|claim|process|unlock|activate)\b|"
+                  r"\b(?:processing|registration|release|activation) (?:fee|charge)s?\b.{0,60}\b(?:refund|cashback)|"
+                  r"\b(?:refund|cashback)\b.{0,60}\b(?:processing|registration|release|activation) (?:fee|charge)", re.I)
+_PHONE_HELP = re.compile(r"\b(?:call|whatsapp|contact|message|telegram|phone)\b.{0,40}\b[6-9]\d{9}\b|"
+                         r"\b[6-9]\d{9}\b.{0,25}\b(?:call|whatsapp|contact|message)\b", re.I)
 _OFFICIAL = ("amazon.in", "amazon.com", "amzn.in", "amzn.to", "flipkart.com", "fkrt.it", "fkrt.co", "myntra.com",
              "meesho.com", "ajio.com", "nykaa.com", "swiggy.com", "zomato.com", "irctc.co.in", "makemytrip.com",
              "npci.org.in", "rbi.org.in", "bank.in", "gov.in", "phonepe.com", "paytm.com", "onlinesbi.sbi")

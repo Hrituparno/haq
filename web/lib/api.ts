@@ -5,7 +5,7 @@ export type Case = {
   id: string; kind: string; status: Status; party: string | null; reference: string | null;
   amount: string | null; amount_paise: number; event_date: string; date_assumed: boolean; due: string | null;
   days_late: number; compensation: string; compensation_paise: number; question: "payee" | "amount" | "promise" | null;
-  complained_on: string | null; refunded_on: string | null; can_escalate_from: string | null;
+  complained_on: string | null; refunded_on: string | null; can_escalate_from: string | null; escalate_by: string | null; sample: boolean;
   rule: Rule | null; higher: Rule; letter: { to: string; subject: string; body: string } | null;
   message: string; trace: Step[]; events: { on: string; text: string }[];
 };
@@ -13,6 +13,13 @@ export type Book = { today: string; days_ahead: number; cases: Case[] };
 export type Outcome = {
   outcome: "scam" | "not_a_claim" | "needs_info" | "case" | "money_back"; trace: Step[]; reasons: string[];
   injection: boolean; case: Case | null; match: Case | null; duplicate: boolean; arrived_on: string | null;
+};
+export type Insights = {
+  months: number; cases: number; has_sample: boolean; back: number; out: number; back_count: number; out_count: number;
+  days_to_return: number | null; on_time: number; on_time_of: number; compensation_possible: number; compensation_received: number;
+  by_month: { month: string; back: number; out: number }[]; stages: { key: string; name: string; cases: number; amount: number }[];
+  waits: { name: string; cases: number; late: number; open: number }[]; notes: string[];
+  agent: { messages: number; outcomes: { key: string; name: string; count: number }[]; dropped: number; blocked: number; millis: number | null; readers: string[] };
 };
 type Checks = Record<string, { hit: number; of: number }>;
 export type Accuracy = { reader: string; dev: { messages: number; checks: Checks }; heldout: { messages: number; checks: Checks } };
@@ -59,6 +66,9 @@ export const api = {
   clock: (days: number) => json<Book>("/clock", "POST", { days }),
   wipe: () => call("/workspace", "DELETE"),
   reminder: (id: string) => call(`/cases/${id}/reminder.ics`).then((r) => r.blob()),
+  insights: (months: number) => json<Insights>(`/insights?months=${months}`),
+  addSample: () => call("/sample", "POST"),
+  removeSample: () => call("/sample", "DELETE"),
   accuracy: () => json<Accuracy>("/accuracy"),
 };
 

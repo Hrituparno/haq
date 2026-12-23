@@ -23,22 +23,40 @@ A planner picks the next tool, and a guard allows only tools whose preconditions
 - **Status is derived.** A case's state is worked out from its facts and today's date, so it can't go stale (`haq/cases.py`).
 - **Late refunds stay open.** If a failed UPI payment comes back late, compensation of ₹100 a day may still be owed. Haq tracks that separately.
 
+## Insights
+
+The Insights screen shows how much came back, month by month, who keeps you waiting, what compensation may be unclaimed, and what the agent did with each message. It is worked out from your cases each time you open it (`haq/insights.py`). New visitors can load made-up history, which goes through the real agent and is labelled as sample data.
+
+![Insights screen](docs/images/insights.png)
+
 ## Accuracy
 
-Scored once on 45 held-out messages, written after the last tuning round and not used to change the code:
+Scored once on 50 held-out messages, written after the last change to the reader:
 
 | Check | Built-in reader |
 |---|---|
-| Understood what happened | 35 of 45 |
-| Right amount | 20 of 26 |
-| Right date | 22 of 26 |
-| Right refund deadline | 7 of 9 |
-| Scams caught | 4 of 6 |
-| False claims raised | 0 of 19 |
+| Understood what happened | 35 of 50 |
+| Right amount | 23 of 29 |
+| Right date | 25 of 29 |
+| Right refund deadline | 6 of 10 |
+| Scams caught | 5 of 6 |
+| False claims raised | 3 of 21 |
 
-An earlier version scored 32 of 41 on a first held-out set. Its misses were studied, so that set moved into the tuning data (now 81 messages, all types correct).
+**Three rounds, same result.** Each round used a new unseen set. Its misses were then studied and the set moved into the tuning data (now 126 messages, 125 typed correctly).
 
-What the numbers do not show: all messages are synthetic and written by the same author as the reader, the sets are small, and a language model has not been scored yet. Most misses are Hinglish or indirect wording ("nothing arrived"), which is where a model should help. Run `python -m evals.run --model <name>` to compare one.
+| Round | Unseen messages understood |
+|---|---|
+| 1 | 32 of 41 (78%) |
+| 2 | 35 of 45 (78%) |
+| 3 | 35 of 50 (70%) |
+
+On the round 3 messages, the round 2 reader scores 34 and the current one 35. Tuning patterns fixes the messages you have seen and barely moves the ones you have not. That is the case for a language model reader, which is supported but not yet scored: `python -m evals.run --model <name>`.
+
+All messages are synthetic and written by the same author as the reader, and the sets are small.
+
+## Protection
+
+Request limits per visitor, one image read at a time, a size cap on uploads, a strict content security policy, and private keys stored only as hashes. `tests/test_audit.py` has one test for each problem found in the audit.
 
 ## Run it
 
@@ -58,6 +76,8 @@ Or `docker build -t haq . && docker run -p 8000:8000 haq`.
 |---|---|
 | `DATABASE_URL` | Postgres link. Defaults to a local SQLite file |
 | `OLLAMA_MODEL` | Use a local model to read and plan, for example `qwen3:8b` |
+| `CLIENT_IP_HEADER` | Header that holds the visitor's address when a trusted proxy sets it |
+| `RATE_LIMIT` | Set to `off` to disable request limits |
 | `OLLAMA_URL` | Defaults to `http://localhost:11434` |
 
 `render.yaml` deploys the container to Render's free plan. Give it a Postgres link.
@@ -65,7 +85,7 @@ Or `docker build -t haq . && docker run -p 8000:8000 haq`.
 ## Rules and sources
 
 - Failed UPI payments: [RBI circular of 20 September 2019](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11693). One day for a transfer to a person, five for a merchant, then ₹100 a day.
-- Escalation: [Reserve Bank - Integrated Ombudsman Scheme, 2026](https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=153).
+- Escalation: [Reserve Bank - Integrated Ombudsman Scheme, 2026](https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=153). File within 90 days after the 30-day wait.
 - Shopping refunds: Consumer Protection (E-Commerce) Rules, 2020. These set no fixed number of days, so Haq uses the date the shop gave.
 
 ## Limits

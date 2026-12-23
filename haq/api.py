@@ -1,23 +1,28 @@
 """HTTP API. Also serves the built web app when web/out exists."""
 
+import hashlib
 import io
 import json
 import os
 import re
+import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Response, UploadFile
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import cases, rules
+from . import cases, guard, insights, rules, sample
 from .agent import Agent, State
-from .db import Case, Workspace, _now, delete_unused, make_sessions, wipe
+from .db import Case, Run, Workspace, _now, delete_unused, make_sessions, wipe
 from .letters import letter
 from .llm import ModelPlanner, ModelReader, Ollama
 from .models import Kind, Reading, nice_date, rupees
@@ -48,6 +53,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Haq", lifespan=lifespan)
+guard.install(app, ROOT / "web" / "out")
+reading_image = threading.Semaphore(1)  # text recognition is heavy: one image at a time
 
 
 def database():
@@ -61,11 +68,17 @@ Db = Annotated[Session, Depends(database)]
 def workspace(db: Db, x_workspace: Annotated[str, Header()] = "") -> Workspace:
     if not re.fullmatch(r"[A-Za-z0-9-]{32,64}", x_workspace):
         raise HTTPException(400, "Missing workspace key. Reload the page.")
-    w = db.get(Workspace, x_workspace)
+    # The key itself is never stored, so a leaked database does not open anyone's cases.
+    key = hashlib.sha256(x_workspace.encode()).hexdigest()
+    w = db.get(Workspace, key)
     if w is None:
-        w = Workspace(id=x_workspace, days_ahead=0)
+        w = Workspace(id=key, days_ahead=0)
         db.add(w)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:  # two first requests at once
+            db.rollback()
+            w = db.get_one(Workspace, key)
     elif _now().date() != w.last_seen.date():
         w.last_seen = _now()
         db.commit()
@@ -101,6 +114,7 @@ def view(c: Case, today: date) -> dict:
         "event_date": c.event_date, "date_assumed": c.date_assumed, "due": c.due, "days_late": late,
         "compensation": rupees(cases.owed(c, today)), "compensation_paise": cases.owed(c, today),
         "question": c.question, "complained_on": c.complained_on, "refunded_on": c.refunded_on,
+        "escalate_by": rules.escalate_by(k, c.complained_on) if c.complained_on else None, "sample": c.sample,
         "can_escalate_from": rules.can_escalate_from(k, c.complained_on) if c.complained_on else None,
         "rule": rule_view(rules.RULES[k]) if k in rules.RULES else None, "higher": rule_view(higher),
         "letter": letter(c, today), "message": c.message, "trace": c.trace,
@@ -108,22 +122,37 @@ def view(c: Case, today: date) -> dict:
     }
 
 
+def _clean(text: str) -> str:
+    """Drop control characters. Postgres refuses some of them outright."""
+    return "".join(ch for ch in text if ch in "\n\t" or ch.isprintable() or ch.isspace()).strip()
+
+
+def _recent(d: date | None) -> date | None:
+    if d and d < rules.RULE_START:
+        raise ValueError("too old")
+    return d
+
+
+Text = Annotated[str, AfterValidator(_clean)]
+Day = Annotated[date, AfterValidator(_recent)]
+
+
 class MessageIn(BaseModel):
-    text: str = Field(min_length=5, max_length=4000)
-    received_on: date | None = None
+    text: Annotated[str, Field(max_length=4000), AfterValidator(_clean), Field(min_length=5)]
+    received_on: Day | None = None
 
 
 class ManualIn(BaseModel):
     kind: Literal["upi_transfer", "upi_merchant", "shopping_refund"]
-    amount_rupees: float = Field(gt=0, le=10**8, allow_inf_nan=False)
+    amount_rupees: float = Field(ge=0.01, le=rules.MAX_PAISE / 100, allow_inf_nan=False)
     event_date: date
-    party: str = Field("", max_length=120)
-    reference: str = Field("", max_length=60)
+    party: Text = Field("", max_length=120)
+    reference: Text = Field("", max_length=60)
     promised_by: date | None = None
 
 
 class AnswerIn(BaseModel):
-    value: str = Field(max_length=40)
+    value: Text = Field(max_length=40)
 
 
 class MarkIn(BaseModel):
@@ -143,21 +172,26 @@ def add_message(body: MessageIn, db: Db, w: Space) -> dict:
         raise HTTPException(422, "The message date is in the future.")
     mine = db.query(Case).filter_by(workspace=w.id)
 
-    def find_match(amount: int | None) -> str | None:
-        for c in mine.filter(Case.refunded_on.is_(None)).order_by(Case.event_date):
-            if amount and c.amount_paise and amount in (c.amount_paise, c.amount_paise + cases.owed(c, today)):
-                return c.id
-        return None
+    def find_match(r: Reading) -> str | None:
+        """Same reference first, then same name, then the oldest case with that amount."""
+        fits = [c for c in mine.filter(Case.refunded_on.is_(None)).order_by(Case.event_date) if r.amount_paise and c.amount_paise
+                and r.amount_paise in (c.amount_paise, c.amount_paise + cases.owed(c, today))]
+        fits.sort(key=lambda c: (not (r.reference and c.reference == r.reference),
+                                 not (r.party and c.party and c.party.lower() == r.party.lower())))
+        return fits[0].id if fits else None
 
-    s = agent.run(State(text=body.text.strip(), received=received, today=today, find_match=find_match))
+    began = time.perf_counter()
+    s = agent.run(State(text=body.text, received=received, today=today, find_match=find_match))
+    if db.query(Run).filter_by(workspace=w.id).count() < 5000:
+        db.add(sample.record(w.id, s, round((time.perf_counter() - began) * 1000)))
     out = {"outcome": s.outcome, "trace": s.trace, "reasons": s.safety.reasons if s.safety else [],
            "injection": bool(s.safety and s.safety.injection), "case": None, "match": None, "duplicate": False,
            "arrived_on": s.reading.event_date if s.reading and s.outcome == "money_back" else None}
     if s.match_id:
         out["match"] = view(find(db, w, s.match_id), today)
     if s.outcome in ("case", "needs_info") and s.reading:
-        same = None
-        if s.reading.reference:
+        same = mine.filter_by(message=s.text).first()
+        if not same and s.reading.reference:
             same = mine.filter_by(reference=s.reading.reference, amount_paise=s.reading.amount_paise).first()
         if same:
             out |= {"case": view(same, today), "duplicate": True}
@@ -182,6 +216,8 @@ def add_by_hand(body: ManualIn, db: Db, w: Space) -> dict:
     today = today_for(w)
     if body.event_date > today:
         raise HTTPException(422, "That date is in the future.")
+    if body.event_date < rules.RULE_START:
+        raise HTTPException(422, f"These rules began on {nice_date(rules.RULE_START)}. Enter a later date.")
     if body.promised_by and body.promised_by < body.event_date:
         raise HTTPException(422, "The promised date is before the refund was started.")
     check_room(db, w)
@@ -218,10 +254,14 @@ def read_screenshot(file: UploadFile, w: Space) -> dict:
         raise HTTPException(415, "Use a PNG, JPG or WebP image.") from None
     if img.width < 1000:
         img = img.resize((img.width * 2, img.height * 2))
+    if not reading_image.acquire(timeout=15):
+        raise HTTPException(503, "Haq is busy reading other images. Try again in a moment, or paste the text.")
     try:
         text = pytesseract.image_to_string(img, timeout=20)
     except (RuntimeError, pytesseract.TesseractError, OSError):
         raise HTTPException(503, "Could not read the image. Paste the text instead.") from None
+    finally:
+        reading_image.release()
     text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
     if len(text) < 5:
         raise HTTPException(422, "No text found in that image. Crop it to the message, or paste the text.")
@@ -286,10 +326,40 @@ def reminder(case_id: str, db: Db, w: Space) -> Response:
 
 @app.post("/api/clock")
 def set_clock(body: ClockIn, db: Db, w: Space) -> dict:
-    """Demo control: move this workspace's date forward."""
+    """Demo control: move this workspace's date. Going back undoes whatever was dated later."""
+    if body.days < w.days_ahead:
+        w.days_ahead = body.days
+        today = today_for(w)
+        for c in db.query(Case).filter_by(workspace=w.id):
+            if not cases.rewind(c, today):
+                db.delete(c)
+        db.execute(delete(Run).where(Run.workspace == w.id, Run.on > today))
     w.days_ahead = body.days
     db.commit()
     return list_cases(db, w)
+
+
+@app.get("/api/insights")
+def get_insights(db: Db, w: Space, months: Annotated[int, Query(ge=1, le=12)] = 6) -> dict:
+    return insights.build(db.query(Case).filter_by(workspace=w.id).all(), db.query(Run).filter_by(workspace=w.id).all(),
+                          today_for(w), months)
+
+
+@app.post("/api/sample", status_code=204)
+def add_sample(db: Db, w: Space) -> None:
+    """Fill the ledger with made-up history. Does nothing if it is already there."""
+    if not db.query(Case).filter_by(workspace=w.id, sample=True).first():
+        check_room(db, w)
+        db.add_all(sample.load(w.id, today_for(w)))
+        db.commit()
+
+
+@app.delete("/api/sample", status_code=204)
+def remove_sample(db: Db, w: Space) -> None:
+    for c in db.query(Case).filter_by(workspace=w.id, sample=True):
+        db.delete(c)
+    db.execute(delete(Run).where(Run.workspace == w.id, Run.sample))
+    db.commit()
 
 
 @app.delete("/api/workspace", status_code=204)

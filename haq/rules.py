@@ -20,6 +20,9 @@ class Rule:
     daily_paise: int = 0
 
 
+RULE_START = date(2019, 10, 15)  # the day the RBI timelines took effect
+MAX_PAISE = 10_00_00_000 * 100  # ₹10 crore: far above any UPI limit, low enough to be safe everywhere
+
 _TAT = "RBI circular DPSS.CO.PD No.629/02.01.014/2019-20, 20 September 2019"
 _TAT_URL = "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11693"
 
@@ -61,7 +64,7 @@ OMBUDSMAN = Rule(
     "rbi-ombudsman",
     "RBI Ombudsman",
     "Complain to your bank first. If 30 days pass without a reply, or you are not satisfied with "
-    "the reply, you can complain to the RBI Ombudsman for free.",
+    "the reply, you can complain to the RBI Ombudsman for free. Do it within 90 days after that.",
     "Reserve Bank - Integrated Ombudsman Scheme, 2026",
     "https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=153",
     30,
@@ -111,6 +114,14 @@ def days_late(due: date | None, on: date) -> int:
 def compensation(kind: Kind, due: date | None, on: date) -> int:
     """Compensation in paise built up by `on`. For a late refund, pass the day it arrived."""
     return days_late(due, on) * RULES[kind].daily_paise
+
+
+def escalate_by(kind: Kind, complained_on: date) -> date | None:
+    """Last safe day to file with the RBI Ombudsman: 90 days after the 30-day wait ends.
+
+    A later reply from the bank can move this date out, never in. Shops have no such limit.
+    """
+    return None if kind is Kind.SHOPPING_REFUND else complained_on + timedelta(days=30 + 90)
 
 
 def can_escalate_from(kind: Kind, complained_on: date) -> date:

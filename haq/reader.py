@@ -8,12 +8,13 @@ import re
 from datetime import date, timedelta
 
 from .models import Kind, Reading
+from .rules import MAX_PAISE
 
 _MONTHS = {m: i for i, m in enumerate(
     "jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
 _MON = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
 
-_NUM = r"(\d[\d,]*(?:\.\d{1,2})?)"
+_NUM = r"(\d[\d,]{0,19}(?:\.\d{1,2})?)"
 _AMOUNT = re.compile(
     rf"(?:₹|\brs\.?|\binr|\brupees\b)\s*{_NUM}|\b{_NUM}\s*(?:/-|rs\b|inr\b|rupees\b|rupa(?:ye|iye|y)\b|bucks\b)", re.I)
 _NOT_THE_AMOUNT = re.compile(
@@ -38,19 +39,23 @@ SHOPS = ("amazon|flipkart|myntra|meesho|ajio|nykaa|swiggy|zomato|zepto|blinkit|b
          "rapido|dmart|reliance digital|decathlon|pepperfry|instamart")
 _SHOP = re.compile(rf"\b({SHOPS})\b", re.I)
 
-_UPI = re.compile(r"\b(upi|gpay|google pay|phonepe|phone pe|paytm|bhim|vpa)\b|[\w.]+@[a-z]{2,}\b(?!\.)", re.I)
+_UPI = re.compile(r"\b(upi|gpay|google pay|phonepe|phone pe|paytm|bhim|vpa)\b|\bqr\b|\bscan(?:ned)?\b|"
+    r"\b[\w.]{1,64}@[a-z]{2,20}\b(?!\.)", re.I)
 _TRANSFER = re.compile(r"\btransfer(?:red)?\b", re.I)
 _OTHER_RAIL = re.compile(r"\b(neft|rtgs|imps|atm|credit card|debit card|cheque|net ?banking)\b", re.I)
 _FAILED = re.compile(
     r"\bfail(?:ed|ure|s)?\b|unsuccessful|\bin ?complete\b|\b(?:is|still|under) process(?:ing)?\b|"
     r"\b(?:could|can|was|is)\s?(?:not|n'?t)\s+(?:be\s+)?(?:completed?|processed|confirm(?:ed)?|gone|go)\b|"
     r"\b(?:never|didn'?t|did not)\s+(?:arrive|land|come|show up|turn up|clear)(?:ed)?\b|"
+    r"\bnothing\s+(?:has\s+)?(?:arrived|came|come|reached|received)\b|"
+    r"\b(?:is|was|still|went) (?:missing|nowhere|unpaid)\b|\batak\s?gay[aei]\b|\bphas\s?gay[aei]\b|"
     r"\bdeclined\b|\btimed? ?out\b|\bstuck\b|\bpending\b|"
     r"\b(?:not|never|didn'?t|did not|hasn'?t|has not|wasn'?t)\s+(?:been\s+|yet\s+)?"
     r"(?:credited|received?|get|got|reach(?:ed)?|gone|go|completed?|processed|confirm(?:ed)?)|"
     r"\bnahi+n?\s+(?:mil[aei]|a+y[aei]|gay[aei]|pahun?ch[aei]|hu[aei])", re.I)
 _DEBITED = re.compile(
-    r"\b(debited|deducted|cut|sent|paid|debit|transferred)\b|\bkat\s?(?:gay?[aei]|gaye|liya|liye)\b", re.I)
+    r"\b(debited|deducted|cut|sent|paid|debit|transferred|gone|charged)\b|\bbalance (?:went down|dropped|reduced)\b|"
+    r"\bkat\s?(?:gay?[aei]|gaye|liya|liye|chuk[aei]|raha)\b|\b(?:bhej[aei]|gay[aei]|diy[aei]|chal[aei] gay[aei])\b", re.I)
 _NO_DEBIT = re.compile(
     r"\b(?:no (?:amount|money)|(?:amount|money|account)[^.]{0,20}\bnot)\b[^.]{0,25}\b(?:debited|deducted)"
     r"|\bnot (?:been )?(?:debited|deducted)", re.I)
@@ -62,20 +67,24 @@ _BACK = re.compile(
     r"\b(?:has|have) been (?:reversed|refunded)\b|"
     r"\b(?:is|was|been) reversed\b|\bgot (?:my|the) (?:refund|money back)\b", re.I)
 _NOT_BACK = re.compile(r"\b(?:not|never|nahi+n?)\b[^.]{0,20}\b(?:credited|received|refunded|reversed|returned|mil[ae])\b", re.I)
-_REFUND = re.compile(r"\brefund(?:ed|s|ing)?\b|\bmoney back\b", re.I)
+_REFUND = re.compile(
+    r"\brefund(?:ed|s|ing)?\b|\bmoney back\b|\bback (?:in|to|into) your (?:bank |upi )?(?:account|wallet|card)\b|"
+    r"\b(?:receive|get)\b.{0,25}\bback\b|\bwapas\b.{0,30}\b(?:aa|mil|kar)", re.I)
 _SHOPPING = re.compile(
     r"\b(order|return(?:ed)?|cancel(?:led|lation|ed)?|item|product|seller|booking|ticket|delivery|shop|store)\b", re.I)
 _TO_SHOP = re.compile(
     r"\b(merchant|shop|store|restaurant|cafe|canteen|petrol|pump|medical|pharmacy|kirana|recharge|bill|order|"
     r"mart|traders|enterprises|supermarket|hotel|checkout|dukaan|dukan)\b", re.I)
 _TO_PERSON = re.compile(
-    r"\b(friend|brother|sister|mother|father|mom|mum|dad|landlord|roommate|flatmate|cousin|uncle|aunty|bhai|bhaiya|didi|mummy|papa|maa|wife|husband|son|daughter|colleague|teacher|maid|tenant|"
+    r"\b(friend|brother|sister|mother|father|mom|mum|dad|landlord|roommate|flatmate|cousin|uncle|aunty|bhai|"
+    r"bhaiya|didi|mummy|papa|maa|wife|husband|son|daughter|colleague|teacher|maid|tenant|"
+    r"(?:he|she) (?:says?|said|hasn'?t|did|didn'?t|never|checked|got)|usko|unko|use nahi|"
     r"beneficiary|payee|receiver|recipient)\b", re.I)
 _PROMO = re.compile(r"\b(offer|sale|win|flat|upto|up to|coupon|subscribe|loan|apply now|pre-?approved)\b", re.I)
 
 _NAME = r"([A-Z][A-Za-z&'.]*(?:\s+[A-Z][A-Za-z&']*){0,3})(?![/\w])"
 _PARTY = [
-    re.compile(r"\b(?:to|vpa|at)\s+(?:vpa\s+)?([\w.-]+@[a-z]+)\b", re.I),
+    re.compile(r"\b(?:to|vpa|at)\s+(?:vpa\s+)?([\w.-]{1,64}@[a-z]{2,20})\b", re.I),
     re.compile(rf"\b(?:[Tt]o|[Tt]owards)\s+(?:my\s+\w+\s+|M/s\.?\s+)?{_NAME}"),
     re.compile(rf"{_NAME} (?:is |was |has )?(?:not|never) (?:been |yet )?(?:credited|received|paid)"),
     re.compile(rf"\b(?:[Aa]t|[Ff]rom|[Bb]y)\s+{_NAME}"),
@@ -94,7 +103,7 @@ def amounts(text: str) -> list[int]:
             continue
         value = (m.group(1) or m.group(2)).replace(",", "").rstrip(".")
         paise = round(float(value) * 100)
-        if paise > 0:
+        if 0 < paise <= MAX_PAISE:
             found.append(paise)
     return found
 

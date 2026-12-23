@@ -8,3 +8,5 @@ services:
     envVars:
       - key: DATABASE_URL # a Postgres link; free Render disks do not keep a SQLite file
         sync: false
+      - key: CLIENT_IP_HEADER # set by the network in front of Render, so visitors cannot fake it
+        value: cf-connecting-ip

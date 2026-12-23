@@ -100,7 +100,7 @@ def answer(c: Case, value: str, today: date) -> None:
             paise = round(float(value.replace(",", "").removeprefix("₹")) * 100)
         except (ValueError, OverflowError):
             paise = 0
-        if not 0 < paise <= 10**10:
+        if not 0 < paise <= rules.MAX_PAISE:
             raise ValueError("Enter the amount in rupees, for example 1499.")
         c.amount_paise = paise
         log(c, today, f"You said the amount was {rupees(paise)}.")
@@ -127,6 +127,21 @@ def answer(c: Case, value: str, today: date) -> None:
     if not c.question:
         c.due = rules.deadline(kind(c), c.event_date, Reading(kind=kind(c), **(c.promise or {})))
     refresh(c, today)
+
+
+def rewind(c: Case, today: date) -> bool:
+    """Undo anything dated after `today`, for when the demo date moves back.
+
+    Returns False when the payment itself lies in the future, so the case makes no sense today.
+    """
+    if c.event_date > today:
+        return False
+    for name in ("complained_on", "escalated_on", "refunded_on", "compensated_on"):
+        if (d := getattr(c, name)) and d > today:
+            setattr(c, name, None)
+    c.events[:] = [e for e in c.events if e.on <= today] or [Event(on=today, text="Case opened.")]
+    c.last_status = status(c, today)
+    return True
 
 
 def _check_day(c: Case, on: date, today: date) -> None:

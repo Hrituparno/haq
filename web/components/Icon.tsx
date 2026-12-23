@@ -6,6 +6,7 @@ const paths = {
   home: "M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z",
   list: "M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01",
   info: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v5.500M12 7.500h.01",
+  chart: "M5 20V11M12 20V5M19 20v-6",
   plus: "M12 5v14M5 12h14",
   back: "M15 5l-7 7 7 7",
   close: "M6 6l12 12M18 6L6 18",

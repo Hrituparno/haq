@@ -30,7 +30,7 @@ class State:
     text: str
     received: date
     today: date
-    find_match: Callable[[int | None], str | None] = lambda _: None
+    find_match: Callable[[Reading], str | None] = lambda _: None
     safety: Safety | None = None
     reading: Reading | None = None
     readers_used: list[str] = field(default_factory=list)
@@ -57,6 +57,10 @@ def missing(r: Reading) -> list[str]:
     if r.kind is Kind.SHOPPING_REFUND and r.promised_days is None and r.promised_by is None:
         gaps.append("promise")
     return gaps
+
+
+def too_old(r: Reading) -> bool:
+    return bool(r.event_date and r.event_date < rules.RULE_START)
 
 
 class Agent:
@@ -93,6 +97,8 @@ class Agent:
             return ["dismiss", *second_look]
         if s.reading.kind is Kind.MONEY_BACK:
             return ["match_open_case", *second_look]
+        if too_old(s.reading):
+            return ["dismiss"]
         if missing(s.reading):
             return ["ask_user", *second_look]
         if s.rule is None:
@@ -176,7 +182,7 @@ class Agent:
 
     def _match(self, s: State) -> None:
         assert s.reading
-        s.match_id = s.find_match(s.reading.amount_paise)
+        s.match_id = s.find_match(s.reading)
         s.outcome = "money_back"
         s.note("match_open_case", "This looks like the money for one of your open cases." if s.match_id
                else "Money came back, but no open case has this amount.")
@@ -187,7 +193,9 @@ class Agent:
 
     def _dismiss(self, s: State) -> None:
         s.outcome = "scam" if s.safety and s.safety.scam else "not_a_claim"
-        s.note("dismiss", "Stopped here. No case opened.")
+        old = s.reading and s.reading.kind in CLAIMS and too_old(s.reading)
+        s.note("dismiss", f"This is from before {nice_date(rules.RULE_START)}, when these rules began. No case opened."
+               if old else "Stopped here. No case opened.")
 
 
 class Planner(Protocol):

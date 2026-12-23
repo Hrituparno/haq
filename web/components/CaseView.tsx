@@ -28,6 +28,7 @@ export function CaseView({ c, today, onChange }: { c: Case; today: string; onCha
         <h1>{title(c)}</h1>
         <p className="amount">{c.amount ?? "₹ ?"}</p>
         <p className={`pill ${tone(c)}`}>{label(c)}</p>
+        {c.sample && <p className="hint">Sample case</p>}
       </header>
 
       <section className="next" aria-label="Next step">
@@ -81,7 +82,7 @@ function advice(c: Case): string {
     case "no_date": return "The shop gave no date, so ask its grievance officer for one. It has one month to settle your complaint.";
     case "overdue": return isShop(c) ? `The shop said you'd have it by ${day(c.due!)}. Your complaint is ready.` : `The bank had to return this by ${day(c.due!)}. Your complaint is ready.`;
     case "complained": return `If this isn't settled, you can go to the ${c.higher.title} from ${day(c.can_escalate_from!)}.`;
-    case "escalate": return `A month has passed since your complaint. You can now go to the ${c.higher.title}, for free.`;
+    case "escalate": return `A month has passed since your complaint. You can now go to the ${c.higher.title}, for free.${c.escalate_by ? ` File by ${day(c.escalate_by)} to be safe.` : ""}`;
     case "escalated": return `You took this to the ${c.higher.title}. Tell me when the money arrives.`;
     case "compensation": return `Your money came back ${late(c)}. Check your statement: the bank should have added compensation.`;
     default: return c.days_late ? "All settled." : "All settled. The money came back on time.";

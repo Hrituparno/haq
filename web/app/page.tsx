@@ -4,6 +4,7 @@ import { About } from "@/components/About";
 import { AddSheet, type AddMode } from "@/components/AddSheet";
 import { CaseView } from "@/components/CaseView";
 import { Icon, type IconName } from "@/components/Icon";
+import { InsightsView } from "@/components/InsightsView";
 import { Row } from "@/components/Row";
 import { api, day, money, type Book } from "@/lib/api";
 import { needsYou } from "@/lib/cases";
@@ -32,7 +33,7 @@ export default function App() {
 
   const cases = book?.cases ?? [];
   const current = hash.startsWith("case-") ? cases.find((c) => c.id === hash.slice(5)) : undefined;
-  const screen = current ? "case" : hash === "about" ? "about" : hash === "cases" || hash.startsWith("case-") ? "cases" : "home";
+  const screen = current ? "case" : hash === "about" ? "about" : hash === "insights" ? "insights" : hash === "cases" || hash.startsWith("case-") ? "cases" : "home";
   const owed = cases.filter((c) => !c.refunded_on).reduce((n, c) => n + c.amount_paise, 0);
   const extra = cases.filter((c) => c.status !== "closed").reduce((n, c) => n + c.compensation_paise, 0);
   const urgent = cases.filter(needsYou);
@@ -46,6 +47,7 @@ export default function App() {
         {nav("", "Home", "home", screen === "home")}
         {nav("cases", "Cases", "list", screen === "cases" || screen === "case")}
         <button type="button" className="add" onClick={() => setAdd("message")} disabled={!book}><Icon name="plus" size={28} /><span>Add</span></button>
+        {nav("insights", "Insights", "chart", screen === "insights")}
         {nav("about", "About", "info", screen === "about")}
       </nav>
 
@@ -66,7 +68,8 @@ export default function App() {
             {others.length > 0 && <section className="block"><h2>{urgent.length ? "Everything else" : "Your cases"}</h2><ul className="list">{others.slice(0, 5).map((c) => <Row key={c.id} c={c} active={c === current} />)}</ul></section>}
             {book && cases.length === 0 && <section className="block empty"><h2>Money goes missing quietly</h2>
               <p>A failed UPI transfer to a person must come back in 1 day. After that, the bank owes you ₹100 a day.</p>
-              <button type="button" className="main" onClick={() => setAdd("examples")}>See it with an example</button></section>}
+              <button type="button" className="main" onClick={() => setAdd("examples")}>See it with an example</button>
+              <a className="button" href="#insights">See sample insights</a></section>}
             {book && cases.length > 0 && <section className="block demo"><h2>See what happens next</h2><p>Today is {day(book.today)}. Move the date forward to watch your cases change.</p>
               <div className="chips"><button type="button" disabled={book.days_ahead > 360} onClick={() => skip(book.days_ahead + 5)}>Skip 5 days</button>
                 <button type="button" disabled={book.days_ahead > 335} onClick={() => skip(book.days_ahead + 30)}>Skip 30 days</button>
@@ -80,7 +83,7 @@ export default function App() {
           </div>
         </div>
         <div className="pane side-pane">
-          {current && book ? <CaseView key={current.id} c={current} today={book.today} onChange={load} /> : <About onWiped={load} />}
+          {current && book ? <CaseView key={current.id} c={current} today={book.today} onChange={load} /> : screen === "about" ? <About onWiped={load} /> : <InsightsView book={book} onChange={load} />}
         </div>
       </main>
       {add && book && <AddSheet start={add} today={book.today} onClose={() => setAdd(null)} onSaved={load} />}

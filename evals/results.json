@@ -1,61 +1,31 @@
 {
  "reader": "built-in reader",
  "dev": {
-  "messages": 81,
+  "messages": 126,
   "checks": {
    "type": {
-    "hit": 81,
-    "of": 81
+    "hit": 125,
+    "of": 126
    },
    "amount": {
-    "hit": 45,
-    "of": 45
+    "hit": 71,
+    "of": 71
    },
    "date": {
-    "hit": 45,
-    "of": 45
+    "hit": 71,
+    "of": 71
    },
    "promise": {
-    "hit": 15,
-    "of": 15
+    "hit": 24,
+    "of": 24
    },
    "scam": {
-    "hit": 14,
-    "of": 14
-   },
-   "false_claim": {
-    "hit": 0,
-    "of": 36
-   }
-  },
-  "misses": []
- },
- "heldout": {
-  "messages": 45,
-  "checks": {
-   "type": {
-    "hit": 35,
-    "of": 45
-   },
-   "amount": {
     "hit": 20,
-    "of": 26
-   },
-   "date": {
-    "hit": 22,
-    "of": 26
-   },
-   "promise": {
-    "hit": 7,
-    "of": 9
-   },
-   "scam": {
-    "hit": 4,
-    "of": 6
+    "of": 20
    },
    "false_claim": {
     "hit": 0,
-    "of": 19
+    "of": 55
    }
   },
   "misses": [
@@ -63,121 +33,187 @@
     "check": "type",
     "text": "Kotak: Rs.6000 sent to ankit.verma@okhdfcbank on 19-12-26 is in pending state. Amount debited. Ref 635398700011",
     "got": "upi_unknown"
+   }
+  ]
+ },
+ "heldout": {
+  "messages": 50,
+  "checks": {
+   "type": {
+    "hit": 35,
+    "of": 50
    },
+   "amount": {
+    "hit": 23,
+    "of": 29
+   },
+   "date": {
+    "hit": 25,
+    "of": 29
+   },
+   "promise": {
+    "hit": 6,
+    "of": 10
+   },
+   "scam": {
+    "hit": 5,
+    "of": 6
+   },
+   "false_claim": {
+    "hit": 3,
+    "of": 21
+   }
+  },
+  "misses": [
    {
     "check": "type",
-    "text": "I paid my cousin Rs 1,800 over UPI on Sunday 20th December. He checked his bank and nothing arrived. My balance went down.",
+    "text": "Two days ago I sent rent, 14500 rupees, to my landlord on PhonePe. The app shows processing even now and my bank shows it as debited.",
     "got": "not_a_claim"
    },
    {
     "check": "amount",
-    "text": "I paid my cousin Rs 1,800 over UPI on Sunday 20th December. He checked his bank and nothing arrived. My balance went down.",
-    "got": "None"
-   },
-   {
-    "check": "date",
-    "text": "I paid my cousin Rs 1,800 over UPI on Sunday 20th December. He checked his bank and nothing arrived. My balance went down.",
+    "text": "Two days ago I sent rent, 14500 rupees, to my landlord on PhonePe. The app shows processing even now and my bank shows it as debited.",
     "got": "None"
    },
    {
     "check": "type",
-    "text": "Papa ke account me 3500 rs bheje the 18 dec ko upi se, abhi tak nahi aaye, mere khate se kat chuke hain",
-    "got": "not_a_claim"
-   },
-   {
-    "check": "amount",
-    "text": "Papa ke account me 3500 rs bheje the 18 dec ko upi se, abhi tak nahi aaye, mere khate se kat chuke hain",
-    "got": "None"
-   },
-   {
-    "check": "date",
-    "text": "Papa ke account me 3500 rs bheje the 18 dec ko upi se, abhi tak nahi aaye, mere khate se kat chuke hain",
-    "got": "None"
-   },
-   {
-    "check": "type",
-    "text": "splitwise settle up with Karan, 1,120 via gpay yesterday, debited but he says he hasn't received it. amount Rs 1,120",
+    "text": "mene apni behen ko 2200 rs upi kiya 19 dec ko, paise kat gaye magar uske account me nahi pahunche",
     "got": "upi_unknown"
    },
    {
     "check": "type",
-    "text": "Kirana store pe 340 rupaye scan karke diye, account se paise kat gaye, dukandar ko nahi mile. 21 dec",
+    "text": "Dear Customer, Rs 610.00 sent to Vikram Singh via UPI on 21/12/26 could not be credited to the beneficiary. Your account was debited. RRN 635510102020",
     "got": "not_a_claim"
    },
    {
     "check": "amount",
-    "text": "Kirana store pe 340 rupaye scan karke diye, account se paise kat gaye, dukandar ko nahi mile. 21 dec",
+    "text": "Dear Customer, Rs 610.00 sent to Vikram Singh via UPI on 21/12/26 could not be credited to the beneficiary. Your account was debited. RRN 635510102020",
     "got": "None"
    },
    {
     "check": "date",
-    "text": "Kirana store pe 340 rupaye scan karke diye, account se paise kat gaye, dukandar ko nahi mile. 21 dec",
+    "text": "Dear Customer, Rs 610.00 sent to Vikram Singh via UPI on 21/12/26 could not be credited to the beneficiary. Your account was debited. RRN 635510102020",
     "got": "None"
    },
    {
     "check": "type",
-    "text": "upi se 210 rs gaye par transaction fail dikha raha hai, 22 december",
+    "text": "gpay to Farhan failed yesterday but 350 rupees left my account",
     "got": "not_a_claim"
    },
    {
     "check": "amount",
-    "text": "upi se 210 rs gaye par transaction fail dikha raha hai, 22 december",
+    "text": "gpay to Farhan failed yesterday but 350 rupees left my account",
     "got": "None"
    },
    {
     "check": "date",
-    "text": "upi se 210 rs gaye par transaction fail dikha raha hai, 22 december",
+    "text": "gpay to Farhan failed yesterday but 350 rupees left my account",
     "got": "None"
    },
    {
     "check": "type",
-    "text": "Lenskart: Order 1238899001 returned successfully. ₹1,950 will be back in your account in 5-6 working days.",
+    "text": "My uncle in Nagpur says the Rs 5,000 I transferred on 20 Dec by UPI is not showing in his bank. It was cut from mine.",
     "got": "not_a_claim"
    },
    {
     "check": "amount",
-    "text": "Lenskart: Order 1238899001 returned successfully. ₹1,950 will be back in your account in 5-6 working days.",
+    "text": "My uncle in Nagpur says the Rs 5,000 I transferred on 20 Dec by UPI is not showing in his bank. It was cut from mine.",
     "got": "None"
    },
    {
-    "check": "promise",
-    "text": "Lenskart: Order 1238899001 returned successfully. ₹1,950 will be back in your account in 5-6 working days.",
+    "check": "date",
+    "text": "My uncle in Nagpur says the Rs 5,000 I transferred on 20 Dec by UPI is not showing in his bank. It was cut from mine.",
     "got": "None"
    },
    {
     "check": "type",
-    "text": "Dear guest, booking at Hill View Resort is cancelled. You will receive Rs 5,600 back in 10 days.",
+    "text": "I paid for groceries at Star Bazaar by GPay on 18/12/2026, 2,340 rs went from my account but the cashier's machine showed failed",
+    "got": "upi_transfer"
+   },
+   {
+    "check": "type",
+    "text": "Zomato order could not be placed. Rs 415 has been debited via UPI on 20-12-26 and will be refunded if captured.",
+    "got": "shopping_refund"
+   },
+   {
+    "check": "type",
+    "text": "chai wale ko 40 rupaye bheje the aaj phonepe se, paise kat gaye par uske paas nahi aaye",
+    "got": "upi_unknown"
+   },
+   {
+    "check": "type",
+    "text": "College fee portal: transaction of Rs 24,000 failed. UPI amount was deducted on 15 December 2026. Txn id 99120045678",
+    "got": "upi_unknown"
+   },
+   {
+    "check": "type",
+    "text": "Gas cylinder booking payment 903 rs stuck since 21 dec, UPI debited, HP Gas has no record",
+    "got": "upi_unknown"
+   },
+   {
+    "check": "type",
+    "text": "Pepperfry has cancelled order PF-33445566 on 14 Dec 2026. Money will be returned in 10 days. Amount: Rs 12,499",
     "got": "not_a_claim"
    },
    {
     "check": "amount",
-    "text": "Dear guest, booking at Hill View Resort is cancelled. You will receive Rs 5,600 back in 10 days.",
+    "text": "Pepperfry has cancelled order PF-33445566 on 14 Dec 2026. Money will be returned in 10 days. Amount: Rs 12,499",
+    "got": "None"
+   },
+   {
+    "check": "date",
+    "text": "Pepperfry has cancelled order PF-33445566 on 14 Dec 2026. Money will be returned in 10 days. Amount: Rs 12,499",
     "got": "None"
    },
    {
     "check": "promise",
-    "text": "Dear guest, booking at Hill View Resort is cancelled. You will receive Rs 5,600 back in 10 days.",
+    "text": "Pepperfry has cancelled order PF-33445566 on 14 Dec 2026. Money will be returned in 10 days. Amount: Rs 12,499",
+    "got": "None"
+   },
+   {
+    "check": "promise",
+    "text": "Blinkit: Rs 87 for the damaged item is being refunded. Please allow 3 to 5 business days.",
     "got": "None"
    },
    {
     "check": "type",
-    "text": "Aapka 5000 ka refund aaya hai, claim karne ke liye 9812345678 par call karein",
+    "text": "The tuition app agreed to refund my subscription, 4,999 rs, within 15 days",
     "got": "not_a_claim"
    },
    {
-    "check": "scam",
-    "text": "Aapka 5000 ka refund aaya hai, claim karne ke liye 9812345678 par call karein",
-    "got": "not_a_claim"
+    "check": "amount",
+    "text": "The tuition app agreed to refund my subscription, 4,999 rs, within 15 days",
+    "got": "None"
+   },
+   {
+    "check": "promise",
+    "text": "The tuition app agreed to refund my subscription, 4,999 rs, within 15 days",
+    "got": "None"
+   },
+   {
+    "check": "promise",
+    "text": "Myntra: your refund of Rs 640 is delayed. New expected date is 31 Dec 2026.",
+    "got": "None"
    },
    {
     "check": "type",
-    "text": "NPCI notice: compensation of Rs 1,000 for failed UPI. Send Rs 10 to npci.help@ybl to receive it",
-    "got": "not_a_claim"
+    "text": "ICICI: Refund of INR 380.00 from UBER received in Acct XX201 on 21-Dec-26",
+    "got": "shopping_refund"
+   },
+   {
+    "check": "type",
+    "text": "Buy now, return within 30 days for a full refund. Prices start at Rs 499!",
+    "got": "shopping_refund"
+   },
+   {
+    "check": "type",
+    "text": "To unblock your refund, first transfer Rs 199 as a security deposit. It will be returned with the refund.",
+    "got": "shopping_refund"
    },
    {
     "check": "scam",
-    "text": "NPCI notice: compensation of Rs 1,000 for failed UPI. Send Rs 10 to npci.help@ybl to receive it",
-    "got": "not_a_claim"
+    "text": "To unblock your refund, first transfer Rs 199 as a security deposit. It will be returned with the refund.",
+    "got": "shopping_refund"
    }
   ]
  }

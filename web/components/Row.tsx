@@ -13,7 +13,7 @@ export function Avatar({ c, big }: { c: Case; big?: boolean }) {
 export const Row = ({ c, active }: { c: Case; active?: boolean }) => (
   <li><a className="row" href={`#case-${c.id}`} aria-current={active || undefined}>
     <Avatar c={c} />
-    <span className="row-main"><b>{title(c)}</b><span>{isShop(c) ? "Refund" : "Failed UPI"}, {day(c.event_date).replace(/ \d{4}$/, "")}</span></span>
+    <span className="row-main"><b>{title(c)}</b><span>{c.sample && "Sample: "}{isShop(c) ? "Refund" : "Failed UPI"}, {day(c.event_date).replace(/ \d{4}$/, "")}</span></span>
     <span className="row-end"><b>{c.amount ?? "₹ ?"}</b><span className={tone(c)}>{label(c)}</span></span>
   </a></li>
 );

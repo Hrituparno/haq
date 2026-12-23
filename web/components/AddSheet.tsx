@@ -67,7 +67,7 @@ function Result({ r, onClose, open, onSaved, byHand }: { r: Outcome; onClose: ()
   useEffect(() => head.current?.focus(), []);
   const m = r.match;
   const v = r.outcome === "scam"
-    ? { icon: "shield", look: "bad", title: "This looks like a scam", text: "Don't reply, tap links or call back. If you already paid or shared something, call the cybercrime helpline on 1930 now. Nothing was saved." }
+    ? { icon: "shield", look: "bad", title: "This looks like a scam", text: "Don't reply, tap links or call back. If you already paid or shared something, call the cybercrime helpline on 1930 now. The message was not saved." }
     : r.outcome === "not_a_claim"
       ? { icon: "search", look: "calm", title: "No money owed found here", text: "I can misread messages, and this doesn't mean the message is safe. If money left your account, enter the details yourself." }
       : r.outcome === "money_back"
