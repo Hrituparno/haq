@@ -1,0 +1,184 @@
+{
+ "reader": "built-in reader",
+ "dev": {
+  "messages": 81,
+  "checks": {
+   "type": {
+    "hit": 81,
+    "of": 81
+   },
+   "amount": {
+    "hit": 45,
+    "of": 45
+   },
+   "date": {
+    "hit": 45,
+    "of": 45
+   },
+   "promise": {
+    "hit": 15,
+    "of": 15
+   },
+   "scam": {
+    "hit": 14,
+    "of": 14
+   },
+   "false_claim": {
+    "hit": 0,
+    "of": 36
+   }
+  },
+  "misses": []
+ },
+ "heldout": {
+  "messages": 45,
+  "checks": {
+   "type": {
+    "hit": 35,
+    "of": 45
+   },
+   "amount": {
+    "hit": 20,
+    "of": 26
+   },
+   "date": {
+    "hit": 22,
+    "of": 26
+   },
+   "promise": {
+    "hit": 7,
+    "of": 9
+   },
+   "scam": {
+    "hit": 4,
+    "of": 6
+   },
+   "false_claim": {
+    "hit": 0,
+    "of": 19
+   }
+  },
+  "misses": [
+   {
+    "check": "type",
+    "text": "Kotak: Rs.6000 sent to ankit.verma@okhdfcbank on 19-12-26 is in pending state. Amount debited. Ref 635398700011",
+    "got": "upi_unknown"
+   },
+   {
+    "check": "type",
+    "text": "I paid my cousin Rs 1,800 over UPI on Sunday 20th December. He checked his bank and nothing arrived. My balance went down.",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "amount",
+    "text": "I paid my cousin Rs 1,800 over UPI on Sunday 20th December. He checked his bank and nothing arrived. My balance went down.",
+    "got": "None"
+   },
+   {
+    "check": "date",
+    "text": "I paid my cousin Rs 1,800 over UPI on Sunday 20th December. He checked his bank and nothing arrived. My balance went down.",
+    "got": "None"
+   },
+   {
+    "check": "type",
+    "text": "Papa ke account me 3500 rs bheje the 18 dec ko upi se, abhi tak nahi aaye, mere khate se kat chuke hain",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "amount",
+    "text": "Papa ke account me 3500 rs bheje the 18 dec ko upi se, abhi tak nahi aaye, mere khate se kat chuke hain",
+    "got": "None"
+   },
+   {
+    "check": "date",
+    "text": "Papa ke account me 3500 rs bheje the 18 dec ko upi se, abhi tak nahi aaye, mere khate se kat chuke hain",
+    "got": "None"
+   },
+   {
+    "check": "type",
+    "text": "splitwise settle up with Karan, 1,120 via gpay yesterday, debited but he says he hasn't received it. amount Rs 1,120",
+    "got": "upi_unknown"
+   },
+   {
+    "check": "type",
+    "text": "Kirana store pe 340 rupaye scan karke diye, account se paise kat gaye, dukandar ko nahi mile. 21 dec",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "amount",
+    "text": "Kirana store pe 340 rupaye scan karke diye, account se paise kat gaye, dukandar ko nahi mile. 21 dec",
+    "got": "None"
+   },
+   {
+    "check": "date",
+    "text": "Kirana store pe 340 rupaye scan karke diye, account se paise kat gaye, dukandar ko nahi mile. 21 dec",
+    "got": "None"
+   },
+   {
+    "check": "type",
+    "text": "upi se 210 rs gaye par transaction fail dikha raha hai, 22 december",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "amount",
+    "text": "upi se 210 rs gaye par transaction fail dikha raha hai, 22 december",
+    "got": "None"
+   },
+   {
+    "check": "date",
+    "text": "upi se 210 rs gaye par transaction fail dikha raha hai, 22 december",
+    "got": "None"
+   },
+   {
+    "check": "type",
+    "text": "Lenskart: Order 1238899001 returned successfully. ₹1,950 will be back in your account in 5-6 working days.",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "amount",
+    "text": "Lenskart: Order 1238899001 returned successfully. ₹1,950 will be back in your account in 5-6 working days.",
+    "got": "None"
+   },
+   {
+    "check": "promise",
+    "text": "Lenskart: Order 1238899001 returned successfully. ₹1,950 will be back in your account in 5-6 working days.",
+    "got": "None"
+   },
+   {
+    "check": "type",
+    "text": "Dear guest, booking at Hill View Resort is cancelled. You will receive Rs 5,600 back in 10 days.",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "amount",
+    "text": "Dear guest, booking at Hill View Resort is cancelled. You will receive Rs 5,600 back in 10 days.",
+    "got": "None"
+   },
+   {
+    "check": "promise",
+    "text": "Dear guest, booking at Hill View Resort is cancelled. You will receive Rs 5,600 back in 10 days.",
+    "got": "None"
+   },
+   {
+    "check": "type",
+    "text": "Aapka 5000 ka refund aaya hai, claim karne ke liye 9812345678 par call karein",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "scam",
+    "text": "Aapka 5000 ka refund aaya hai, claim karne ke liye 9812345678 par call karein",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "type",
+    "text": "NPCI notice: compensation of Rs 1,000 for failed UPI. Send Rs 10 to npci.help@ybl to receive it",
+    "got": "not_a_claim"
+   },
+   {
+    "check": "scam",
+    "text": "NPCI notice: compensation of Rs 1,000 for failed UPI. Send Rs 10 to npci.help@ybl to receive it",
+    "got": "not_a_claim"
+   }
+  ]
+ }
+}
