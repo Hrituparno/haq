@@ -10,12 +10,16 @@ class Kind(StrEnum):
     UPI_TRANSFER = "upi_transfer"
     UPI_MERCHANT = "upi_merchant"
     UPI_UNKNOWN = "upi_unknown"  # failed UPI payment, person or shop not clear
+    IMPS_TRANSFER = "imps_transfer"
+    ATM_CASH = "atm_cash"
+    WALLET_PAYMENT = "wallet_payment"
     SHOPPING_REFUND = "shopping_refund"
     MONEY_BACK = "money_back"  # money has arrived; may settle an open case
     NOT_A_CLAIM = "not_a_claim"
 
 
-CLAIMS = {Kind.UPI_TRANSFER, Kind.UPI_MERCHANT, Kind.UPI_UNKNOWN, Kind.SHOPPING_REFUND}
+PAYMENTS = {Kind.UPI_TRANSFER, Kind.UPI_MERCHANT, Kind.UPI_UNKNOWN, Kind.IMPS_TRANSFER, Kind.ATM_CASH, Kind.WALLET_PAYMENT}
+CLAIMS = PAYMENTS | {Kind.SHOPPING_REFUND}
 
 
 class Reading(BaseModel):

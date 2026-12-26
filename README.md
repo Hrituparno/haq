@@ -61,7 +61,7 @@ Scored once on 50 held-out messages, written after the last change to the reader
 | Understood what happened | 35 of 50 |
 | Right amount | 23 of 29 |
 | Right date | 25 of 29 |
-| Right refund deadline | 6 of 10 |
+| Right refund deadline | 7 of 10 |
 | Scams caught | 5 of 6 |
 | False claims raised | 3 of 21 |
 
@@ -80,6 +80,18 @@ python -m evals.run --model qwen3:8b --save
 ```
 
 All messages are synthetic and written by the same author as the reader, and the sets are small.
+
+### Awkward messages
+
+Real messages are messy: "1.5 lakh", three payments in one SMS, a friend's payment, a refund paid as store credit, "I never made this payment". Haq now ends each one in one of three ways: it handles it, asks one question, or says who to contact. The code is in [`haq/edges.py`](haq/edges.py).
+
+| Messages | Before | After |
+|---|---|---|
+| 48 written before the fixes, scored once | 9 | 45 |
+
+The three misses were fixed afterwards, so the score above is the fair one. "Before" is low partly because the old version had no advice to give. Run it with `python -m evals.edges`. The 43 messages the fixes were built for are tests now.
+
+When Haq still gets one wrong, the user can send it. They see a copy with names and numbers removed, can edit it, and it isn't linked to them. `python -m haq.reports` lists what was sent.
 
 ## Protection
 
@@ -131,14 +143,15 @@ Or `docker build -t haq . && docker run -p 8000:8000 haq`.
 
 ## Rules and sources
 
-- Failed UPI payments: [RBI circular of 20 September 2019](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11693). One day for a transfer to a person, five for a merchant, then ₹100 a day.
-- Escalation: [Reserve Bank - Integrated Ombudsman Scheme, 2026](https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=153). File within 90 days after the 30-day wait.
+- Failed UPI payments: [RBI circular of 20 September 2019](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11693). One day for a transfer to a person, five for a merchant, then ₹100 a day. The same circular covers IMPS (one day), ATMs (five days) and paying a shop from the same wallet (one day).
+- Escalation: [Reserve Bank - Integrated Ombudsman Scheme, 2026](https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=153). File within 90 days after the 30-day wait, or after the bank refuses.
 - Shopping refunds: Consumer Protection (E-Commerce) Rules, 2020. These set no fixed number of days, so Haq uses the date the shop gave.
 
 ## Limits
 
-- UPI and online shopping refunds only. No cards, ATMs or bank transfers.
-- Working-day deadlines skip weekends, not bank holidays.
+- Cards, FASTag, NEFT, wrong transfers and payments you did not make are explained, not tracked.
+- A shop's working-day deadline skips weekends and national holidays. State holidays differ, so it is shown as approximate.
+- Reads English and some Hindi in English letters. Other scripts get the form instead.
 - Haq shows a deadline when you open it or through a calendar reminder. It does not send notifications.
 - The scam check misses some scams. "No claim found" does not mean a message is safe.
 - A case belongs to one browser. There are no accounts.

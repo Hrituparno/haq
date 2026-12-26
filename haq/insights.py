@@ -14,7 +14,8 @@ STAGES = [("waiting", "Waiting, still on time"), ("late", "Late, no complaint ye
 _STAGE = {Status.WAITING: "waiting", Status.OVERDUE: "late", Status.NO_DATE: "late", Status.COMPLAINED: "chasing",
           Status.ESCALATE: "chasing", Status.ESCALATED: "chasing", Status.NEEDS_INFO: "answer"}
 OUTCOMES = [("case", "Opened a case"), ("needs_info", "Opened a case and asked you"),
-            ("money_back", "Spotted money coming back"), ("not_a_claim", "Found nothing owed"), ("scam", "Stopped a scam")]
+            ("money_back", "Spotted money coming back"), ("help", "Explained what to do instead"),
+            ("not_a_claim", "Found nothing owed"), ("scam", "Stopped a scam")]
 
 
 def window(today: date, months: int) -> list[date]:
@@ -26,7 +27,8 @@ def window(today: date, months: int) -> list[date]:
 def _group(c: Case) -> str | None:
     if c.kind == Kind.SHOPPING_REFUND:
         return c.party or "Other shops"
-    return {Kind.UPI_TRANSFER: "UPI to people", Kind.UPI_MERCHANT: "UPI to shops"}.get(Kind(c.kind))
+    return {Kind.UPI_TRANSFER: "UPI to people", Kind.UPI_MERCHANT: "UPI to shops", Kind.IMPS_TRANSFER: "IMPS transfers",
+            Kind.ATM_CASH: "ATMs", Kind.WALLET_PAYMENT: "Wallets"}.get(Kind(c.kind))
 
 
 def _late(c: Case, today: date) -> int:
@@ -40,14 +42,16 @@ def _days(n: float) -> str:
 
 def build(all_cases: list[Case], all_runs: list[Run], today: date, months: int) -> dict:
     starts = window(today, months)
-    mine = [c for c in all_cases if starts[0] <= c.event_date <= today and c.amount_paise]
+    mine = [c for c in all_cases if starts[0] <= c.event_date <= today and c.amount_paise and not c.reached_on]
     runs = [r for r in all_runs if starts[0] <= r.on <= today]
     back = [c for c in mine if c.refunded_on]
     out = [c for c in mine if not c.refunded_on]
 
     by_month = {s: {"month": s, "back": 0, "out": 0} for s in starts}
     for c in mine:
-        by_month[c.event_date.replace(day=1)]["back" if c.refunded_on else "out"] += c.amount_paise or 0
+        row = by_month[c.event_date.replace(day=1)]
+        row["back"] += cases.returned(c)
+        row["out"] += cases.outstanding(c)
 
     stage_of: dict[str, list[Case]] = defaultdict(list)
     for c in out:
@@ -68,13 +72,13 @@ def build(all_cases: list[Case], all_runs: list[Run], today: date, months: int) 
 
     return {
         "months": months, "cases": len(mine), "has_sample": any(c.sample for c in all_cases) or any(r.sample for r in all_runs),
-        "back": sum(c.amount_paise or 0 for c in back), "out": sum(c.amount_paise or 0 for c in out),
+        "back": sum(cases.returned(c) for c in mine), "out": sum(cases.outstanding(c) for c in out),
         "back_count": len(back), "out_count": len(out),
         "days_to_return": round(mean((c.refunded_on - c.event_date).days for c in back), 1) if back else None,
         "on_time": on_time, "on_time_of": len(dated),
         "compensation_possible": sum(cases.owed(c, today) for c in possible), "compensation_received": received,
         "by_month": list(by_month.values()),
-        "stages": [{"key": k, "name": n, "cases": len(stage_of[k]), "amount": sum(c.amount_paise or 0 for c in stage_of[k])}
+        "stages": [{"key": k, "name": n, "cases": len(stage_of[k]), "amount": sum(cases.outstanding(c) for c in stage_of[k])}
                    for k, n in STAGES if stage_of[k]],
         "waits": waits, "notes": _notes(mine, waits, possible, today),
         "agent": _agent(runs),

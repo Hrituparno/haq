@@ -28,10 +28,13 @@ export function About({ onWiped }: { onWiped: () => Promise<void> }) {
           <ul className="bars">{rows.map(([k, name]) => { const v = x.heldout.checks[k]; return <li key={k}><span>{name}</span><b>{v.hit} of {v.of}</b><i><i style={{ width: `${(100 * v.hit) / v.of}%` }} /></i></li>; })}</ul>
           <p>{no.hit === 0 ? "It raised no false claims" : `It raised ${no.hit} false claim${no.hit === 1 ? "" : "s"}`} on {no.of} messages where nothing was owed.</p></div>; })}
       </section>}
+      <section className="block"><h2>What it covers</h2>
+        <p>Failed UPI, IMPS and wallet payments, ATMs that gave no cash, and refunds from online shops. For wrong transfers, card payments, FASTag and payments you didn&apos;t make, it tells you who to contact.</p></section>
       <section className="block"><h2>Your data</h2>
+        <p>If you report a mistake, only the copy you approve is kept, with names and numbers removed. It isn&apos;t linked to you, so it stays after you delete everything.</p>
         <p>Your payments are tied to this browser. They are deleted after 30 days without a visit.</p>
         <button type="button" className="link danger" onClick={() => setAsk(true)}>Delete everything now</button></section>
-      <p className="hint">Haq gives general information, not legal advice. Working-day deadlines don&apos;t account for bank holidays. Haq is an independent project, not connected to any bank or payment app.</p>
+      <p className="hint">Haq gives general information, not legal advice. A shop&apos;s working-day deadlines are approximate, because holidays differ by state. Haq is an independent project, not connected to any bank or payment app.</p>
       {ask && <Sheet title="Delete everything?" onClose={() => setAsk(false)}>
         <p>All your payments and messages will be removed. This can&apos;t be undone.</p>
         {error && <p className="error" role="alert">{error}</p>}

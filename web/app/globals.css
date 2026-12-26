@@ -262,3 +262,17 @@ blockquote { background: var(--shade); border-radius: 16px; padding: 12px 16px; 
   .sheet { margin: auto; border-radius: 30px; max-width: 520px; }
   .add { margin: auto; width: 560px; height: min(780px, 92dvh); border-radius: 30px; }
 }
+
+/* Questions before saving, advice and reports */
+.stack-buttons { display: grid; gap: 10px; }
+.reply ol { list-style: decimal; padding-left: 24px; } .reply ol li + li { margin-top: 8px; }
+.reply blockquote { background: #fff; color: var(--ink); }
+.reply .button { width: 100%; background: #fff; color: var(--ink); }
+.ticks { list-style: none; } .reply ul.ticks { list-style: none; padding: 0; }
+.ticks li { border-top: 1px solid #1a141633; }
+.ticks label { display: flex; align-items: center; gap: 14px; padding: 12px 0; font-weight: 400; cursor: pointer; }
+.ticks label > span { flex: 1; min-width: 0; } .ticks label > span * { display: block; overflow-wrap: anywhere; }
+.ticks .sum { font-size: 1.7rem; font-weight: 700; }
+.reply .ticks input { width: 26px; height: 26px; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); flex: none; }
+.report { margin-top: 14px; }
+.reply .error { color: inherit; }

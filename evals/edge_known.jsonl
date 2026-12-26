@@ -1,0 +1,43 @@
+{"text": "Myntra: Refund of Rs 1,200 for order 1122334455 has been credited to your account. Original order value Rs 1,499.", "received": "2026-12-26", "want": "back", "amount": 1200}
+{"text": "MakeMyTrip: Your booking is cancelled. Refund of Rs 3,450 after cancellation charges of Rs 1,050 will be credited in 7 working days. Booking ID 778899001", "received": "2026-12-26", "want": "track", "kind": "shopping_refund", "amount": 3450}
+{"text": "Rs.500 debited on 20-12-26 to Asha Rao via UPI failed. Rs.900 debited on 21-12-26 to Vikram Jain via UPI failed. Rs.1,200 debited on 22-12-26 to Neha Das via UPI failed.", "received": "2026-12-26", "want": "ask", "question": "which"}
+{"text": "Paid Rs 640 to Sharma Medical Store by UPI on 22-12-26 but money got cut twice. Ref 635211112222 and 635211113333", "received": "2026-12-26", "want": "ask", "question": "twice"}
+{"text": "UPI payment of Rs 850 to Ravi Kumar failed on 23-12-26, money debited. I paid again and the second one went through.", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 850}
+{"text": "Rs.2,000 debited from A/c XX1234 on 22-12-26 to Rahul Sharma via UPI failed. Amount has been reversed to your account on 23-12-26. Ref 635212345678", "received": "2026-12-26", "want": "back", "amount": 2000}
+{"text": "I sent Rs 5,000 to the wrong UPI ID by mistake on 24-12-26. The payment was successful. How do I get it back?", "received": "2026-12-26", "want": "help", "topic": "wrong_id"}
+{"text": "Rs 9,999 was debited from my account by UPI on 25-12-26 but I never made this payment.", "received": "2026-12-26", "want": "help", "topic": "unauthorised"}
+{"text": "ATM withdrawal of Rs 5,000 on 18-12-26: cash not dispensed but account debited. Ref 998877665544", "received": "2026-12-26", "want": "track", "kind": "atm_cash", "amount": 5000}
+{"text": "IMPS transfer of Rs 12,000 to Kiran Joshi on 20-12-26 failed. Amount debited, not credited to beneficiary. Ref 635299998888", "received": "2026-12-26", "want": "track", "kind": "imps_transfer", "amount": 12000}
+{"text": "Your credit card was charged Rs 2,199 on 19-12-26 at Flipkart but the order failed.", "received": "2026-12-26", "want": "help", "topic": "card"}
+{"text": "Paytm wallet: Rs 300 deducted on 20-12-26 but recharge failed.", "received": "2026-12-26", "want": "track", "kind": "wallet_payment", "amount": 300}
+{"text": "FASTag: Rs 180 deducted twice at the same toll on 21-12-26.", "received": "2026-12-26", "want": "help", "topic": "fastag"}
+{"text": "Netflix autopay of Rs 649 was debited by UPI on 20-12-26 even though I cancelled the subscription.", "received": "2026-12-26", "want": "help", "topic": "autopay"}
+{"text": "Your UPI payment of Rs 1,500 to Anil Gupta on 26-12-26 is pending. Money has been debited.", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 1500}
+{"text": "UPI payment of Rs 700 to Ravi failed. No amount was debited.", "received": "2026-12-26", "want": "nothing"}
+{"text": "UPI payment of Rs 700 to Ravi failed on 24-12-26.", "received": "2026-12-26", "want": "ask", "question": "debited"}
+{"text": "My friend Meena sent me Rs 2,000 by UPI on 22-12-26 but it has not been received. Her account was debited.", "received": "2026-12-26", "want": "help", "topic": "receiver"}
+{"text": "कल मैंने राहुल को ₹2,000 भेजे थे UPI से, पैसे कट गए पर पेमेंट फेल हो गया", "received": "2026-12-26", "want": "help", "topic": "language"}
+{"text": "bhai kal maine Rahul ko 2000 rupaye bheje the gpay se, paise kat gaye par usko nahi mile", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 2000}
+{"text": "UPI மூலம் ₹1,500 ராஜுவுக்கு அனுப்பினேன், பணம் கழிக்கப்பட்டது ஆனால் பரிவர்த்தனை தோல்வி", "received": "2026-12-26", "want": "help", "topic": "language"}
+{"text": "I sent two thousand rupees to Rahul by GPay on 22-12-26, it failed and money was cut", "received": "2026-12-26", "want": "ask", "question": "amount"}
+{"text": "Sent 2k to Rahul on gpay on 22-12-26, money cut but failed", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 2000}
+{"text": "UPI payment of Rs 1.5 lakh to Arun Mehta on 22-12-26 failed but money debited", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 150000}
+{"text": "UPI payment of Rs 800 to Arun failed on 12/24/2026, money debited. Ref 635244445555", "received": "2026-12-26", "want": "ask", "question": "paid_on"}
+{"text": "UPI payment of Rs 800 to Arun failed on 05/12/26, money debited.", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 800}
+{"text": "UPI payment of Rs 800 to Arun failed on 28-12-2027, money debited.", "received": "2026-12-26", "want": "ask", "question": "paid_on"}
+{"text": "UPI payment of Rs 800 to Arun failed, money debited.", "received": "2026-12-26", "want": "ask", "question": "paid_on"}
+{"text": "Rs.2,000.00 debited from A/c XX1234 on 22-12-26 to Rahul Sha", "received": "2026-12-26", "want": "help", "topic": "cut_off"}
+{"text": "Ajio: Refund of Rs 1,650 for order 44556677 has been added to your AJIO Wallet.", "received": "2026-12-26", "want": "ask", "question": "store_credit"}
+{"text": "Meesho: Your COD order 99887766 return is picked up. Share bank details for refund of Rs 499.", "received": "2026-12-26", "want": "ask", "question": "promise"}
+{"text": "Your exchange for order 55667788 of Rs 999 is confirmed. New item arrives in 5 days.", "received": "2026-12-26", "want": "nothing"}
+{"text": "Amazon: Your refund request for order 11223344 of Rs 2,300 has been rejected.", "received": "2026-12-26", "want": "ask", "question": "rejected"}
+{"text": "The tailor shop near my house took Rs 1,000 advance and is not returning it.", "received": "2026-12-26", "want": "help", "topic": "local_shop"}
+{"text": "IRCTC: Ticket cancelled PNR 8765432109. Refund of Rs 1,120 will be credited in 5-7 working days.", "received": "2026-12-26", "want": "track", "kind": "shopping_refund", "amount": 1120}
+{"text": "You will get Rs 100 cashback in 3 days on your UPI payment.", "received": "2026-12-26", "want": "nothing"}
+{"text": "Your friend Amit owes you Rs 500 on Splitwise.", "received": "2026-12-26", "want": "nothing"}
+{"text": "AliExpress: refund of $24.50 for order 8899001122 will be credited in 10 days.", "received": "2026-12-26", "want": "ask", "question": "amount"}
+{"text": "My friend's UPI payment of Rs 3,000 to Sana failed and her money was debited on 20-12-26.", "received": "2026-12-26", "want": "ask", "question": "whose"}
+{"text": "Croma: refund of Rs 12,499 for order 667788 will be processed within 30 days.", "received": "2026-12-26", "want": "track", "kind": "shopping_refund", "amount": 12499}
+{"text": "Your order 123456 of Rs 2,499: 1 item returned. Refund of Rs 799 initiated on 10-12-26, 5 business days.", "received": "2026-12-26", "want": "track", "kind": "shopping_refund", "amount": 799}
+{"text": "SBI: Your failed UPI refund of Rs 2,000 is ready. Click http://sbi-refund.xyz to claim.", "received": "2026-12-26", "want": "scam"}
+{"text": "HDFC Bank: Never share your OTP or UPI PIN. Rs.1,000 debited on 22-12-26 to Ravi Kumar via UPI failed. Ref 635277778888", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 1000}

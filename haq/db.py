@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import JSON, BigInteger, Date, DateTime, ForeignKey, String, Text, create_engine, delete
+from sqlalchemy import JSON, BigInteger, Date, DateTime, ForeignKey, String, Text, create_engine, delete, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -42,6 +42,11 @@ class Case(Base):
     escalated_on: Mapped[date | None] = mapped_column(Date)
     refunded_on: Mapped[date | None] = mapped_column(Date)
     compensated_on: Mapped[date | None] = mapped_column(Date)
+    refused_on: Mapped[date | None] = mapped_column(Date)  # the bank or shop said no to the complaint
+    reached_on: Mapped[date | None] = mapped_column(Date)  # a transfer got to the other person after all
+    received_paise: Mapped[int | None] = mapped_column(BigInteger)  # how much came back, when it was not all of it
+    reason: Mapped[str | None] = mapped_column(String(20))  # store_credit or rejected: why the shop is being asked
+    steps: Mapped[list | None] = mapped_column(JSON)  # what each step changed, so the last one can be undone
     last_status: Mapped[str | None] = mapped_column(String(20))
     sample: Mapped[bool] = mapped_column(default=False)
     trace: Mapped[list] = mapped_column(JSON, default=list)
@@ -73,6 +78,28 @@ class Run(Base):
     sample: Mapped[bool] = mapped_column(default=False)
 
 
+class Report(Base):
+    """A message Haq got wrong, sent on purpose by a user. Cleaned first, and not linked to anyone."""
+
+    __tablename__ = "reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    on: Mapped[date] = mapped_column(Date)
+    text: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[str] = mapped_column(String(20))
+    problem: Mapped[str] = mapped_column(String(20))
+
+
+def add_new_columns(engine) -> None:
+    """Older databases are missing the columns added since. Every new column allows empty values."""
+    have = inspect(engine)
+    with engine.begin() as run:
+        for table in Base.metadata.sorted_tables:
+            old = {c["name"] for c in have.get_columns(table.name)}
+            for column in table.columns:
+                if column.name not in old:
+                    run.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {column.name} {column.type.compile(engine.dialect)}"))
+
+
 def make_sessions(url: str):
     # Hosts hand out postgres:// or postgresql:// links; SQLAlchemy needs the driver named.
     for prefix in ("postgres://", "postgresql://"):
@@ -85,6 +112,7 @@ def make_sessions(url: str):
             extra["poolclass"] = StaticPool
     engine = create_engine(url, **extra)
     Base.metadata.create_all(engine)
+    add_new_columns(engine)
     return sessionmaker(engine, expire_on_commit=False)
 
 

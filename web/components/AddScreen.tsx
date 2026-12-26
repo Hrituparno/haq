@@ -1,16 +1,19 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { api, day, money, type Case, type Doc, type Outcome, type Step } from "@/lib/api";
+import { api, day, money, type Answers, type Case, type Doc, type Outcome, type Step } from "@/lib/api";
 import { isShop, stillOwed, title } from "@/lib/cases";
+import { AskCard } from "./AskCard";
 import { Question } from "./CasePage";
 import { Icon } from "./Icon";
 import { Manual } from "./Manual";
+import { Report } from "./Report";
 
 function examples(today: string) {
   const back = (n: number) => { const d = new Date(`${today}T00:00:00`); d.setDate(d.getDate() - n); return d.toLocaleDateString("en-GB").replaceAll("/", "-"); };
   return [
     ["Failed transfer", `Rs.2,000.00 debited from A/c XX1234 on ${back(5)} to Rahul Sharma via UPI. Txn failed. UPI Ref 635212345678. Avl Bal Rs.14,250.10`],
     ["Late refund", `Myntra: Your return is complete. Refund of Rs 1,499 for order 1122334455 initiated on ${back(12)}. It will reach you in 5-7 business days.`],
+    ["Friend's payment", `My friend's UPI payment of Rs 3,000 to Sana failed and money was debited on ${back(4)}.`],
     ["Unclear payment", `INR 750.00 debited from A/c XX1234 on ${back(1)} by UPI. Transaction declined. Ref 635600001111`],
     ["Scam", "Dear user, your refund of Rs 4,999 is approved. Click http://refund-help.xyz/claim and enter your UPI PIN to receive it."],
   ];
@@ -28,6 +31,9 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
   const [error, setError] = useState("");
   const [result, setResult] = useState<Outcome | null>(null);
   const [seen, setSeen] = useState(0);
+  const [answers, setAnswers] = useState<Answers>({});
+  const [example, setExample] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => { const d = box.current; if (d && !d.open) d.showModal(); return () => d?.close(); }, []);
   useEffect(() => { if (file) upload(file); }, [file]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -49,8 +55,14 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
     setMode("write");
   }
   async function check(message: string, example = false) {
-    setText(message); setMode("check"); setError(""); setResult(null); setSeen(0);
+    setText(message); setMode("check"); setError(""); setResult(null); setSeen(0); setAnswers({}); setExample(example);
     try { const r = await api.send(message, received, example); setResult(r); await onSaved(); } catch (e) { setError((e as Error).message); setMode("write"); }
+  }
+  async function reply(more: Answers) {
+    const all = { ...answers, ...more };
+    setBusy(true); setError("");
+    try { const r = await api.send(text, received, example, all); setAnswers(all); setSeen(r.trace.length); setResult(r); await onSaved(); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const again = () => { setMode("write"); setResult(null); setText(""); setDoc(null); setSeen(0); };
 
@@ -86,7 +98,9 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
         <p className="mine">{text}</p>
         <ol className="checks" aria-live="polite">{result?.trace.slice(0, seen).map((s, i) => <Check key={i} s={s} />)}
           {!done && <li className="busy"><span className="pulse" />{result ? "Checking" : "Reading your message"}</li>}</ol>
-        {done && <Answer r={result} today={today} open={open} onSaved={onSaved} onClose={onClose} byHand={() => setMode("manual")} again={again} />}
+        {done && result.ask && <AskCard key={result.ask} r={result} ask={result.ask} today={today} busy={busy} error={error} reply={reply} />}
+        {done && !result.ask && <Answer key={JSON.stringify(answers)} r={result} today={today} open={open} onSaved={onSaved} onClose={onClose} byHand={() => setMode("manual")} again={again} />}
+        {done && <Report text={text} outcome={result.outcome} />}
         <div ref={end} />
       </div>}
     </dialog>
@@ -119,6 +133,15 @@ function Answer({ r, today, open, onSaved, onClose, byHand, again }: { r: Outcom
     <ul>{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
     <p>Don&apos;t reply, tap links or call back. If you already paid or shared something, call the cybercrime helpline on 1930 now. The message was not saved.</p>
     <button type="button" onClick={onClose}>Close</button></div>;
+  if (r.outcome === "help" && r.advice) return <Help a={r.advice} byHand={byHand} onClose={onClose} again={again} />;
+  if (r.outcome === "several") return <div className="reply"><h3>Tracking {r.cases.length} payment{r.cases.length === 1 ? "" : "s"}</h3>
+    <dl>{r.cases.map((x) => <div key={x.id}><dt>{title(x)}</dt><dd>{money(stillOwed(x) || x.amount_paise)}</dd></div>)}</dl>
+    <p>Open each one to check the details.</p><button type="button" className="main" onClick={onClose}>See them</button></div>;
+  if (r.outcome === "money_back" && m && r.partial) return <div className="reply yellow"><h3>Is this part of your {money(m.left_paise)} refund?</h3>
+    <p>{m.party ?? "The shop"} sent {r.arrived}. {money(m.left_paise - (r.arrived_paise ?? 0))} would still be due.</p>{oops}
+    {([["partial", "Yes, more is due"], ["settled", "Yes, that's all of it"]] as const).map(([what, name]) => <button key={what} type="button" className={what === "partial" ? "main" : ""} disabled={busy}
+      onClick={run(async () => { await api.mark(m.id, what, r.arrived_on && r.arrived_on >= m.event_date ? r.arrived_on : undefined, (r.arrived_paise ?? 0) / 100); await onSaved(); open(m.id); })}>{name}</button>)}
+    <button type="button" className="quiet" onClick={onClose}>No, it&apos;s something else</button></div>;
   if (r.outcome === "not_a_claim") return <div className="reply"><h3>I don&apos;t see money owed here</h3>
     <p>I can misread messages, and this doesn&apos;t mean the message is safe. If money left your account, give me the details yourself.</p>
     <button type="button" className="main" onClick={byHand}>Enter the details</button><button type="button" onClick={again}>Try another message</button></div>;
@@ -132,10 +155,10 @@ function Answer({ r, today, open, onSaved, onClose, byHand, again }: { r: Outcom
     <Question key={c.question} c={c} busy={busy} act={(work) => run(async () => { const n = (await work()) as Case; setC(n); await onSaved(); })} />{oops}</div>;
 
   const rows: [string, string | null][] = [
-    [isShop(c) ? "Refund" : "Never arrived", c.amount],
+    [isShop(c) ? "Refund" : c.kind === "atm_cash" ? "Taken by the ATM" : "Never arrived", c.amount],
     [`${c.days_late} day${c.days_late === 1 ? "" : "s"} late`, c.compensation_paise ? c.compensation : null],
     [isShop(c) ? "Started on" : "Paid on", day(c.event_date) + (c.date_assumed ? " (assumed)" : "")],
-    ["Due back by", c.due && day(c.due)], [isShop(c) ? "Order" : "Reference", c.reference]];
+    ["Due back by", c.due && (c.due_about ? "about " : "") + day(c.due)], [isShop(c) ? "Order" : "Reference", c.reference]];
   return <div className="reply">
     <p>{title(c)}</p><p className="reply-sum">{money(stillOwed(c))}</p>
     <dl>{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -146,4 +169,18 @@ function Answer({ r, today, open, onSaved, onClose, byHand, again }: { r: Outcom
       <div className="pick"><button type="button" onClick={() => setFixing(true)}>Fix it</button>
         <button type="button" disabled={busy} onClick={run(async () => { await api.remove(c.id); await onSaved(); onClose(); })}>Not owed to me</button></div></>}
   </div>;
+}
+
+function Help({ a, byHand, onClose, again }: { a: NonNullable<Outcome["advice"]>; byHand: () => void; onClose: () => void; again: () => void }) {
+  const [copied, setCopied] = useState("");
+  return <div className={`reply${a.urgent ? " red" : ""}`}><h3>{a.title}</h3>
+    {a.steps.length > 1 ? <ol>{a.steps.map((x) => <li key={x}>{x}</li>)}</ol> : <p>{a.steps[0]}</p>}
+    {a.forward && <><blockquote>{a.forward}</blockquote>
+      <button type="button" className="main" onClick={async () => { try { await navigator.clipboard.writeText(a.forward!); setCopied("Copied"); } catch { setCopied("Couldn't copy. Select the text instead."); } }}>Copy the message</button>
+      <p role="status">{copied}</p></>}
+    {a.urgent && <a className="button" href="tel:1930">Call 1930</a>}
+    {a.url && <p><a href={a.url} target="_blank" rel="noreferrer">{a.source}</a></p>}
+    {a.form && <button type="button" className="main" onClick={byHand}>Enter the details</button>}
+    {a.form && <button type="button" onClick={again}>Paste it again</button>}
+    {!a.form && <button type="button" className={a.urgent ? "quiet" : ""} onClick={onClose}>Close</button>}</div>;
 }

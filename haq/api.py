@@ -19,12 +19,12 @@ from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import cases, documents, guard, insights, rules, sample
+from . import cases, documents, edges, guard, insights, reader, reports, rules, sample
 from .agent import Agent, State
-from .db import Case, Run, Workspace, _now, delete_unused, make_sessions, wipe
+from .db import Case, Report, Run, Workspace, _now, delete_unused, make_sessions, wipe
 from .letters import letter
 from .llm import ModelPlanner, ModelReader, Ollama
-from .models import Kind, Reading, nice_date, rupees
+from .models import Kind, Reading, Step, nice_date, rupees
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_CASES = 200
@@ -109,11 +109,14 @@ def view(c: Case, today: date) -> dict:
     return {
         "id": c.id, "kind": k, "status": now, "party": c.party, "reference": c.reference,
         "amount": rupees(c.amount_paise) if c.amount_paise else None, "amount_paise": c.amount_paise or 0,
+        "left_paise": cases.outstanding(c), "back_paise": cases.returned(c), "refused_on": c.refused_on, "reached_on": c.reached_on,
+        "reason": c.reason, "undo": cases.STEP_NAMES[c.steps[-1]["what"]] if c.steps else None,
+        "due_about": bool(c.due and (c.promise or {}).get("promised_working_days")),
         "event_date": c.event_date, "date_assumed": c.date_assumed, "due": c.due, "days_late": late,
         "compensation": rupees(cases.owed(c, today)), "compensation_paise": cases.owed(c, today),
         "question": c.question, "complained_on": c.complained_on, "refunded_on": c.refunded_on,
-        "escalate_by": rules.escalate_by(k, c.complained_on) if c.complained_on else None, "sample": c.sample,
-        "can_escalate_from": rules.can_escalate_from(k, c.complained_on) if c.complained_on else None,
+        "escalate_by": rules.escalate_by(k, c.complained_on, c.refused_on) if c.complained_on else None, "sample": c.sample,
+        "can_escalate_from": rules.can_escalate_from(k, c.complained_on, c.refused_on) if c.complained_on else None,
         "rule": rule_view(rules.RULES[k]) if k in rules.RULES else None, "higher": rule_view(higher),
         "letter": letter(c, today), "message": c.message, "trace": c.trace,
         "events": [{"on": e.on, "text": e.text} for e in c.events],
@@ -139,10 +142,11 @@ class MessageIn(BaseModel):
     text: Annotated[str, Field(max_length=4000), AfterValidator(_clean), Field(min_length=5)]
     received_on: Day | None = None
     example: bool = False  # one of the app's own made-up messages
+    answers: edges.Answers = edges.Answers()
 
 
 class ManualIn(BaseModel):
-    kind: Literal["upi_transfer", "upi_merchant", "shopping_refund"]
+    kind: Literal["upi_transfer", "upi_merchant", "imps_transfer", "atm_cash", "wallet_payment", "shopping_refund"]
     amount_rupees: float = Field(ge=0.01, le=rules.MAX_PAISE / 100, allow_inf_nan=False)
     event_date: date
     party: Text = Field("", max_length=120)
@@ -155,12 +159,54 @@ class AnswerIn(BaseModel):
 
 
 class MarkIn(BaseModel):
-    what: Literal["complained", "escalated", "refunded", "compensated"]
+    what: Literal["complained", "refused", "escalated", "refunded", "partial", "settled", "reached", "compensated"]
     on: date | None = None
+    amount_rupees: float | None = Field(None, ge=0.01, le=rules.MAX_PAISE / 100, allow_inf_nan=False)
 
 
 class ClockIn(BaseModel):
     days: int = Field(ge=0, le=365)
+
+
+def find_match(mine, r: Reading, today: date) -> tuple[Case | None, bool]:
+    """The open case this money settles, and whether it is only part of it.
+
+    Same reference first, then same name, then the oldest case with that amount.
+    """
+    open_ones = [c for c in mine.filter(Case.refunded_on.is_(None), Case.reached_on.is_(None)).order_by(Case.event_date)
+                 if r.amount_paise and c.amount_paise]
+
+    if same_ref := [c for c in open_ones if r.reference and c.reference == r.reference]:
+        open_ones = same_ref
+    elif r.party and reader.SHOP.fullmatch(r.party):  # a named shop never settles someone else's payment
+        open_ones = [c for c in open_ones if not c.party or c.party.lower() == r.party.lower()]
+
+    def rank(c: Case) -> tuple[bool, bool]:
+        return (not (r.reference and c.reference == r.reference), not (r.party and c.party and c.party.lower() == r.party.lower()))
+
+    fits = sorted((c for c in open_ones if r.amount_paise in (cases.outstanding(c), cases.outstanding(c) + cases.owed(c, today))), key=rank)
+    if fits:
+        return fits[0], False
+    part = sorted((c for c in open_ones if cases.kind(c) is Kind.SHOPPING_REFUND and not c.question
+                   and r.amount_paise < cases.outstanding(c) and rank(c) != (True, True)
+                   and not (r.reference and c.reference and r.reference != c.reference)), key=rank)
+    return (part[0], True) if part else (None, False)
+
+
+def already_have(mine, s: State) -> tuple[Case | None, bool]:
+    """The case for this same payment, and whether that is certain or worth asking about."""
+    r = s.reading
+    assert r
+    if same := mine.filter_by(message=s.text).first():
+        return same, True
+    if r.reference and (same := mine.filter_by(reference=r.reference, amount_paise=r.amount_paise).first()):
+        return same, True
+    for c in mine.filter_by(amount_paise=r.amount_paise, event_date=r.event_date) if r.amount_paise else []:
+        other_ref = r.reference and c.reference and r.reference != c.reference
+        other_name = r.party and c.party and r.party.lower().split()[0] != c.party.lower().split()[0]
+        if not other_ref and not other_name and (c.kind == Kind.SHOPPING_REFUND) == (r.kind is Kind.SHOPPING_REFUND):
+            return c, False
+    return None, False
 
 
 @app.post("/api/messages")
@@ -169,39 +215,71 @@ def add_message(body: MessageIn, db: Db, w: Space) -> dict:
     received = body.received_on or today
     if received > today:
         raise HTTPException(422, "The message date is in the future.")
-    mine = db.query(Case).filter_by(workspace=w.id)
+    if body.answers.paid_on and not rules.RULE_START <= body.answers.paid_on <= today:
+        raise HTTPException(422, "Pick a day that is not in the future." if body.answers.paid_on > today else "That date is too old.")
+    if body.answers.which is not None:
+        return add_several(body, db, w, received, today)
+    out = check_message(body.text, body.answers, body.example, db, w, received, today)
+    db.commit()
+    return out
 
-    def find_match(r: Reading) -> str | None:
-        """Same reference first, then same name, then the oldest case with that amount."""
-        fits = [c for c in mine.filter(Case.refunded_on.is_(None)).order_by(Case.event_date) if r.amount_paise and c.amount_paise
-                and r.amount_paise in (c.amount_paise, c.amount_paise + cases.owed(c, today))]
-        fits.sort(key=lambda c: (not (r.reference and c.reference == r.reference),
-                                 not (r.party and c.party and c.party.lower() == r.party.lower())))
-        return fits[0].id if fits else None
+
+def add_several(body: MessageIn, db: Session, w: Workspace, received: date, today: date) -> dict:
+    parts = edges.split(body.text, received)
+    picked = [parts[i] for i in sorted(set(body.answers.which or [])) if 0 <= i < len(parts)]
+    if not picked:
+        raise HTTPException(422, "Pick at least one payment.")
+    done = [check_message(p, edges.Answers(which=[], same="no"), body.example, db, w, received, today, assume_date=True) for p in picked]
+    db.commit()
+    return {**done[0], "outcome": "several", "cases": [d["case"] for d in done if d["case"]]}
+
+
+def check_message(text: str, answers: edges.Answers, example: bool, db: Session, w: Workspace, received: date, today: date,
+                  assume_date: bool = False) -> dict:
+    mine = db.query(Case).filter_by(workspace=w.id)
+    found: list = [None, False]
+
+    def match(r: Reading) -> str | None:
+        found[:] = find_match(mine, r, today)
+        return found[0].id if found[0] else None
 
     began = time.perf_counter()
-    s = agent.run(State(text=body.text, received=received, today=today, find_match=find_match))
-    if db.query(Run).filter_by(workspace=w.id).count() < 5000:
-        db.add(sample.record(w.id, s, round((time.perf_counter() - began) * 1000), body.example))
+    s = agent.run(State(text=text, received=received, today=today, find_match=match, answers=answers, assume_date=assume_date))
+    same, certain = already_have(mine, s) if s.outcome in ("case", "needs_info") else (None, False)
+    if same and not certain:
+        if answers.same is None:
+            s.question, s.outcome = "same", "ask"
+            s.trace[-1] = Step(tool="ask_first", summary=edges.QUESTIONS["same"])
+        elif answers.same == "no":
+            same = None
+    if s.outcome != "ask" and db.query(Run).filter_by(workspace=w.id).count() < 5000:
+        db.add(sample.record(w.id, s, round((time.perf_counter() - began) * 1000), example))
     out = {"outcome": s.outcome, "trace": s.trace, "reasons": s.safety.reasons if s.safety else [],
-           "injection": bool(s.safety and s.safety.injection), "case": None, "match": None, "duplicate": False,
-           "arrived_on": s.reading.event_date if s.reading and s.outcome == "money_back" else None}
-    if s.match_id:
-        out["match"] = view(find(db, w, s.match_id), today)
-    if s.outcome in ("case", "needs_info") and s.reading:
-        same = mine.filter_by(message=s.text).first()
-        if not same and s.reading.reference:
-            same = mine.filter_by(reference=s.reading.reference, amount_paise=s.reading.amount_paise).first()
+           "injection": bool(s.safety and s.safety.injection), "case": None, "match": None, "partial": found[1], "duplicate": False,
+           "arrived_on": s.reading.event_date if s.reading and s.outcome == "money_back" else None, "cases": [],
+           "arrived": rupees(s.reading.amount_paise) if s.reading and s.reading.amount_paise else None,
+           "arrived_paise": s.reading.amount_paise if s.reading else None,
+           "advice": edges.advice(s.topic, text, s.reading) if s.outcome == "help" and s.topic else None,
+           "ask": s.question if s.outcome == "ask" else None, "options": []}
+    if s.outcome == "ask":
+        if s.question == "which":
+            out["options"] = edges.options(text, received)
+        if s.question == "twice":
+            out["options"] = reader.references(text)
+        if s.question == "same" and same:
+            out["match"] = view(same, today)
+    elif found[0]:
+        out["match"] = view(found[0], today)
+    elif s.outcome in ("case", "needs_info"):
         if same:
             out |= {"case": view(same, today), "duplicate": True}
         else:
             check_room(db, w)
             c = cases.open_case(w.id, s)
-            c.sample = body.example
+            c.sample = example
             db.add(c)
             db.flush()
             out["case"] = view(c, today)
-    db.commit()
     return out
 
 
@@ -274,7 +352,37 @@ def answer(case_id: str, body: AnswerIn, db: Db, w: Space) -> dict:
 
 @app.post("/api/cases/{case_id}/mark")
 def mark(case_id: str, body: MarkIn, db: Db, w: Space) -> dict:
-    return _change(db, w, case_id, lambda c, t: cases.mark(c, body.what, body.on or t, t))
+    return _change(db, w, case_id, lambda c, t: cases.mark(
+        c, body.what, body.on or t, t, round(body.amount_rupees * 100) if body.amount_rupees else None))
+
+
+@app.post("/api/cases/{case_id}/undo")
+def undo(case_id: str, db: Db, w: Space) -> dict:
+    return _change(db, w, case_id, cases.undo)
+
+
+class CleanIn(BaseModel):
+    text: Annotated[str, Field(max_length=4000), AfterValidator(_clean), Field(min_length=5)]
+
+
+class ReportIn(CleanIn):
+    outcome: Literal["scam", "not_a_claim", "help", "ask", "needs_info", "case", "money_back", "several"]
+    problem: Literal["missed", "wrong_facts", "wrong_type", "other"]
+
+
+@app.post("/api/reports/clean")
+def clean_report(body: CleanIn, w: Space) -> dict:
+    """The message with names and numbers taken out, for the user to check before sending. Nothing is saved."""
+    return {"text": reports.clean(body.text)}
+
+
+@app.post("/api/reports")
+def send_report(body: ReportIn, db: Db, w: Space) -> dict:
+    """Save what the user agreed to send. Cleaned again, and not linked to the workspace."""
+    if db.query(Report).count() < 2000:
+        db.add(Report(on=today_for(w), text=reports.clean(body.text), outcome=body.outcome, problem=body.problem))
+        db.commit()
+    return DONE
 
 
 def _change(db: Session, w: Workspace, case_id: str, do) -> dict:

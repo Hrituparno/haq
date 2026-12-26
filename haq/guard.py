@@ -13,7 +13,8 @@ from starlette.responses import JSONResponse
 
 MAX_BODY = 6 * 1024 * 1024
 # (path prefix, method, requests, seconds). The first match counts, plus the general limit.
-LIMITS = [("/api/documents", "POST", 20, 60), ("/api/messages", "POST", 30, 60), ("/api/sample", "POST", 5, 60)]
+LIMITS = [("/api/documents", "POST", 20, 60), ("/api/messages", "POST", 30, 60), ("/api/sample", "POST", 5, 60),
+          ("/api/reports", "POST", 10, 60)]
 GENERAL = (240, 60)
 
 

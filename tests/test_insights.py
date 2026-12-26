@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 from haq.api import app
 from haq.insights import window
 
+from .conftest import DAY
+
 
 @pytest.fixture
 def web():
@@ -44,7 +46,7 @@ def test_shorter_period_shows_less(web):
 
 
 def test_sample_loads_once_and_leaves_real_cases_alone(web):
-    web.post("/api/messages", json={"text": "Rs 2000 debited to Rahul via UPI but failed."})
+    web.post("/api/messages", json={"text": f"Rs 2000 debited on {DAY} to Rahul via UPI but failed."})
     web.post("/api/sample")
     web.post("/api/sample")
     assert len(web.get("/api/cases").json()["cases"]) == 18
@@ -55,8 +57,8 @@ def test_sample_loads_once_and_leaves_real_cases_alone(web):
 
 
 def test_ending_the_demo_restores_today_and_keeps_real_cases(web):
-    web.post("/api/messages", json={"text": "Rs 2000 debited to Rahul via UPI but failed."})
-    web.post("/api/messages", json={"text": "Rs 75 debited to Asha via UPI but failed.", "example": True})
+    web.post("/api/messages", json={"text": f"Rs 2000 debited on {DAY} to Rahul via UPI but failed."})
+    web.post("/api/messages", json={"text": f"Rs 75 debited on {DAY} to Asha via UPI but failed.", "example": True})
     web.post("/api/sample")
     web.post("/api/clock", json={"days": 30})
     web.delete("/api/sample")

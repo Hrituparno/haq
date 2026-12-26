@@ -15,6 +15,9 @@ kind:
 - upi_transfer: a UPI payment to a person failed or never arrived, and the sender's account was debited
 - upi_merchant: the same, but paid to a shop, app, restaurant or bill
 - upi_unknown: the same, but it is not clear whether the payee is a person or a shop
+- imps_transfer: an IMPS transfer failed and the account was debited
+- atm_cash: an ATM took the money but gave no cash
+- wallet_payment: a payment from an app wallet failed and the wallet was debited
 - shopping_refund: a shop has promised or started a refund that has not arrived yet
 - money_back: the refund or reversal has already arrived in the account
 - not_a_claim: anything else, including successful payments, failures where nothing was debited, and offers

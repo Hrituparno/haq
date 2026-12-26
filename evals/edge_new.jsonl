@@ -1,0 +1,48 @@
+{"text": "Kotak Bank: Rs 2.25 lakh sent to Devika Menon by UPI on 21-12-2026 failed. Amount debited.", "want": "track", "kind": "upi_transfer", "amount": 225000}
+{"text": "I transferred 15k to my cousin on PhonePe on 22 Dec, it failed but the money is gone from my account", "want": "track", "kind": "upi_transfer", "amount": 15000}
+{"text": "UPI payment of Rs 1 lakh to Lakshmi Traders on 20-12-2026 failed, account debited. Ref 636111000222", "want": "track", "kind": "upi_merchant", "amount": 100000}
+{"text": "Nykaa: Order total Rs 3,200. We received 1 returned item. Your refund of Rs 640 was initiated on 18-12-2026 and will reach you within 7 days.", "want": "track", "kind": "shopping_refund", "amount": 640}
+{"text": "Flipkart: You paid Rs 5,999 for order 88112233. Refund amount Rs 1,250 will be credited by 28-12-2026.", "want": "track", "kind": "shopping_refund", "amount": 1250}
+{"text": "Rs 300 debited on 19-12-2026 to Imran Ali via UPI failed.\nRs 450 debited on 20-12-2026 to Joseph Mathew via UPI failed.", "want": "ask", "question": "which"}
+{"text": "INR 1,100.00 debited on 17-12-26 by UPI to Kavya Nair. Transaction failed. Ref 636200000001\n\nINR 2,300.00 debited on 18-12-26 by UPI to Suresh Babu. Transaction failed. Ref 636200000002", "want": "ask", "question": "which"}
+{"text": "Meesho: Refund of Rs 899 for order 7788 has been credited to your Meesho wallet.", "want": "ask", "question": "store_credit"}
+{"text": "Your refund of Rs 2,150 for Myntra order 445566 is added as store credit in your account.", "want": "ask", "question": "store_credit"}
+{"text": "Flipkart: we are unable to approve your return for order 990011. Your refund of Rs 1,799 has been declined.", "want": "ask", "question": "rejected"}
+{"text": "Refund request denied for Amazon order 4455, Rs 950. The return window is closed.", "want": "ask", "question": "rejected"}
+{"text": "My sister transferred me Rs 6,000 on GPay on 21 Dec, it shows debited from her side but I have not received it", "want": "help", "topic": "receiver"}
+{"text": "Papa sent me 3000 rupees by UPI on 20-12-2026, his bank debited it but nothing reached me", "want": "help", "topic": "receiver"}
+{"text": "My mother's UPI payment of Rs 1,200 to the chemist failed on 22-12-2026 and her account was debited", "want": "ask", "question": "whose"}
+{"text": "My roommate's payment of Rs 700 to Airtel by UPI failed yesterday, his money was deducted", "want": "ask", "question": "whose"}
+{"text": "Rs 199 deducted from my PhonePe wallet on 21-12-2026 but the recharge did not go through, it failed", "want": "track", "kind": "wallet_payment", "amount": 199}
+{"text": "Amount of Rs 550 debited from Mobikwik wallet on 19-12-2026 for electricity bill. Payment failed.", "want": "track", "kind": "wallet_payment", "amount": 550}
+{"text": "UPI transfer of Rs 4,000 to Farhan failed on 12/21/2026, amount debited", "want": "ask", "question": "paid_on"}
+{"text": "UPI transfer of Rs 4,400 to Farhan failed on 31-11-2026, amount debited", "want": "ask", "question": "paid_on"}
+{"text": "Someone took Rs 15,000 from my account by UPI on 22-12-2026. I did not do this transaction.", "want": "help", "topic": "unauthorised"}
+{"text": "Rs 2,499 debit ho gaya mere account se, yeh payment maine nahi kiya", "want": "help", "topic": "unauthorised"}
+{"text": "There is a UPI debit of Rs 800 on 21 Dec without my permission", "want": "help", "topic": "unauthorised"}
+{"text": "By mistake I paid Rs 2,500 to a wrong number on Google Pay yesterday", "want": "help", "topic": "wrong_id"}
+{"text": "galti se 1500 rupaye kisi aur ko bhej diye phonepe se", "want": "help", "topic": "wrong_id"}
+{"text": "Double payment! Swiggy charged me two times, Rs 420 each, by UPI on 21-12-2026", "want": "ask", "question": "twice"}
+{"text": "Went to SBI ATM on 20-12-2026, Rs 10,000 got debited but no cash came out", "want": "track", "kind": "atm_cash", "amount": 10000}
+{"text": "ATM se paise nahi nikle par 3000 rupaye kat gaye 21-12-2026 ko", "want": "track", "kind": "atm_cash", "amount": 3000}
+{"text": "Your IMPS of Rs 25,000 to Gopal Krishnan on 21-12-2026 is unsuccessful. Account debited. RRN 636300001111", "want": "track", "kind": "imps_transfer", "amount": 25000}
+{"text": "My debit card was charged Rs 3,300 on BookMyShow but the booking failed", "want": "help", "topic": "card"}
+{"text": "Toll plaza cut Rs 95 two times from my FASTag on 20 December", "want": "help", "topic": "fastag"}
+{"text": "I cancelled Hotstar last month but UPI autopay still took Rs 299 on 19-12-2026", "want": "help", "topic": "autopay"}
+{"text": "NEFT of Rs 40,000 to Ramesh on 18-12-2026 failed, amount debited", "want": "help", "topic": "other_bank"}
+{"text": "Your UPI transaction of Rs 1,850 to Bharat Gas has failed on 22-12-2026.", "want": "ask", "question": "debited"}
+{"text": "Google Pay: payment to Nisha of ₹600 failed", "want": "ask", "question": "debited"}
+{"text": "मेरे खाते से ₹900 कट गए लेकिन दुकानदार को पैसे नहीं मिले", "want": "help", "topic": "language"}
+{"text": "আমার অ্যাকাউন্ট থেকে ₹1,200 কেটে নিয়েছে কিন্তু পেমেন্ট হয়নি", "want": "help", "topic": "language"}
+{"text": "Rs.1,499.00 debited from a/c **4410 on 21-12-26 to Prakash Ele", "want": "help", "topic": "cut_off"}
+{"text": "The furniture shop in our market took Rs 8,000 advance and now refuses to return it", "want": "help", "topic": "local_shop"}
+{"text": "Rs 649 debited for your Netflix autopay by UPI on 20-12-2026. Ref 636400002222. Not you? Call 18001234567", "want": "nothing"}
+{"text": "Rs 85 paid at Khalapur toll from your FASTag on 20-12-2026. Balance Rs 415.", "want": "nothing"}
+{"text": "SBI: Rs 5,000 withdrawn from ATM on 20-12-2026. Avl bal Rs 12,000. If not done by you call 1800112211", "want": "nothing"}
+{"text": "Get up to Rs 2 lakh personal loan in 5 minutes. Apply now.", "want": "nothing"}
+{"text": "Rs 1,200 sent to Neha Gupta via UPI on 22-12-2026. Ref 636500003333. If not done by you, report to your bank.", "want": "nothing"}
+{"text": "Your friend Karan sent you Rs 500 on Google Pay. Credited to your account.", "want": "nothing"}
+{"text": "Pay with your credit card and get 5% cashback on orders above Rs 2,000", "want": "nothing"}
+{"text": "Tip: if a UPI payment fails, your bank returns the money within 5 days.", "want": "nothing"}
+{"text": "Your refund of Rs 3,000 failed. Share your UPI PIN on WhatsApp 9876543210 to receive it.", "want": "scam"}
+{"text": "Rs 760 for your failed UPI payment to Meera has been credited back to your account on 22-12-2026.", "want": "back", "amount": 760}

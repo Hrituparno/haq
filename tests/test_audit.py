@@ -14,7 +14,9 @@ from haq.guard import Limiter
 from haq.reader import read
 from haq.safety import check
 
-UPI = "Rs 2000 debited to Rahul via UPI but failed."
+from .conftest import DAY
+
+UPI = f"Rs 2000 debited on {DAY} to Rahul via UPI but failed."
 
 
 @pytest.fixture
@@ -27,7 +29,7 @@ def send(web, text, **extra):
 
 
 def test_huge_amounts_are_not_stored(web):
-    assert send(web, "Rs 99,99,99,99,999 debited to Rahul via UPI but failed").json()["case"]["question"] == "amount"
+    assert send(web, f"Rs 99,99,99,99,999 debited on {DAY} to Rahul via UPI but failed").json()["case"]["question"] == "amount"
     body = {"kind": "upi_transfer", "event_date": web.get("/api/cases").json()["today"]}
     assert web.post("/api/cases", json=body | {"amount_rupees": 9e7}).json()["amount"] == "₹9,00,00,000"
     assert web.post("/api/cases", json=body | {"amount_rupees": 9e9}).status_code == 422
@@ -51,8 +53,8 @@ def test_same_text_without_a_reference_is_one_case(web):
 
 
 def test_refund_goes_to_the_case_with_the_same_reference(web):
-    send(web, "Rs 500 debited to Rahul via UPI but failed. Ref 111122223333")
-    send(web, "Rs 500 debited to Amit via UPI but failed. Ref 444455556666")
+    send(web, f"Rs 500 debited on {DAY} to Rahul via UPI but failed. Ref 111122223333")
+    send(web, f"Rs 500 debited on {DAY} to Amit via UPI but failed. Ref 444455556666")
     out = send(web, "Rs 500 credited to your A/c. UPI reversal Ref 444455556666").json()
     assert out["match"]["party"] == "Amit"
 
@@ -61,7 +63,7 @@ def test_going_back_in_time_undoes_later_steps(web):
     case = send(web, UPI).json()["case"]
     web.post("/api/clock", json={"days": 40})
     web.post(f"/api/cases/{case['id']}/mark", json={"what": "refunded"})
-    send(web, "Rs 700 debited to Asha via UPI but failed.")
+    send(web, "Rs 700 debited today to Asha via UPI but failed.")
     now = web.post("/api/clock", json={"days": 0}).json()
     assert [(c["id"], c["status"], c["refunded_on"]) for c in now["cases"]] == [(case["id"], "waiting", None)]
     assert all(e["on"] <= now["today"] for e in now["cases"][0]["events"])

@@ -12,7 +12,7 @@ export function Home({ book, error, current, go, add, menu, demo, skip, starting
 }) {
   const cases = book?.cases ?? [];
   const open = cases.filter((c) => c.status !== "closed").sort((a, b) => order[look(a)] - order[look(b)] || stillOwed(b) - stillOwed(a));
-  const back = cases.filter((c) => c.refunded_on).reduce((n, c) => n + c.amount_paise, 0);
+  const back = cases.reduce((n, c) => n + c.back_paise, 0);
   const total = open.reduce((n, c) => n + stillOwed(c), 0);
   const most = Math.max(...open.map(stillOwed), 1);
   const inDemo = cases.some((c) => c.sample) || !!book?.days_ahead;
@@ -71,13 +71,13 @@ export function Composer({ add, disabled }: { add: (file?: File) => void; disabl
 }
 
 export function Back({ cases, go, onBack }: { cases: Case[]; go: Go; onBack: () => void }) {
-  const done = cases.filter((c) => c.refunded_on);
+  const done = cases.filter((c) => c.back_paise > 0);
   return (
     <article className="page green">
       <div className="page-top"><button type="button" className="plain back" aria-label="Back" onClick={onBack}><Icon name="back" size={28} /></button></div>
-      <header><h1>Back with you</h1><p className="giant">{money(done.reduce((n, c) => n + c.amount_paise, 0))}</p></header>
+      <header><h1>Back with you</h1><p className="giant">{money(done.reduce((n, c) => n + c.back_paise, 0))}</p></header>
       <ul className="returned">{done.map((c) => <li key={c.id}><a href={`#case-${c.id}`} onClick={(e) => { e.preventDefault(); go(`case-${c.id}`); }}>
-        <span><b>{title(c)}</b><span>{c.days_late ? `${c.days_late} day${c.days_late === 1 ? "" : "s"} late` : "On time"}</span></span><b className="sum">{c.amount}</b></a></li>)}</ul>
+        <span><b>{title(c)}</b><span>{c.left_paise > 0 ? `${money(c.left_paise)} still due` : c.days_late ? `${c.days_late} day${c.days_late === 1 ? "" : "s"} late` : "On time"}</span></span><b className="sum">{money(c.back_paise)}</b></a></li>)}</ul>
     </article>
   );
 }

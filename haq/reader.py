@@ -14,11 +14,13 @@ _MONTHS = {m: i for i, m in enumerate(
     "jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
 _MON = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
 
-_NUM = r"(\d[\d,]{0,19}(?:\.\d{1,2})?)"
+_NUM = r"(\d[\d,]{0,19}(?:\.\d{1,4})?)"
+_BIG = {"lakh": 100_000, "lac": 100_000, "crore": 10_000_000, "cr": 10_000_000, "k": 1000, "thousand": 1000, "hazaar": 1000, "hazar": 1000}
+_TIMES = r"(?:\s*(lakh|lac|crore|cr|k|thousand|hazaar|hazar)s?\b)"
 _AMOUNT = re.compile(
-    rf"(?:₹|\brs\.?|\binr|\brupees\b)\s*{_NUM}|\b{_NUM}\s*(?:/-|rs\b|inr\b|rupees\b|rupa(?:ye|iye|y)\b|bucks\b)", re.I)
+    rf"(?:₹|\brs\.?|\binr|\brupees\b)\s*{_NUM}{_TIMES}?|(?<![-/.\d])\b{_NUM}{_TIMES}|(?<![-/.\d])\b{_NUM}(?<!,)\s*(?:/-|rs\b|inr\b|rupees\b|rupa(?:ye|iye|y)\b|bucks\b)", re.I)
 _NOT_THE_AMOUNT = re.compile(
-    r"\b(bal|balance|limit|cashback|voucher|coupon|discount|charge|charges|fee|off|worth)\b[^.;]{0,18}$", re.I)
+    r"\b(bal|balance|limit|cashback|voucher|coupon|discount|charge|charges|fee|off|worth|order value|total|mrp|original|up ?to)\b[^.;]{0,18}$", re.I)
 
 _DATES = [
     (re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"), "ymd"),
@@ -37,13 +39,13 @@ _PROMISE = re.compile(
 SHOPS = ("amazon|flipkart|myntra|meesho|ajio|nykaa|swiggy|zomato|zepto|blinkit|bigbasket|jiomart|"
          "tata cliq|snapdeal|croma|firstcry|lenskart|bookmyshow|makemytrip|irctc|redbus|uber|ola|"
          "rapido|dmart|reliance digital|decathlon|pepperfry|instamart")
-_SHOP = re.compile(rf"\b({SHOPS})\b", re.I)
+SHOP = re.compile(rf"\b({SHOPS})\b", re.I)
 
-_UPI = re.compile(r"\b(upi|gpay|google pay|phonepe|phone pe|paytm|bhim|vpa)\b|\bqr\b|\bscan(?:ned)?\b|"
+UPI = re.compile(r"\b(upi|gpay|google pay|phonepe|phone pe|paytm|bhim|vpa)\b|\bqr\b|\bscan(?:ned)?\b|"
     r"\b[\w.]{1,64}@[a-z]{2,20}\b(?!\.)", re.I)
 _TRANSFER = re.compile(r"\btransfer(?:red)?\b", re.I)
 _OTHER_RAIL = re.compile(r"\b(neft|rtgs|imps|atm|credit card|debit card|cheque|net ?banking)\b", re.I)
-_FAILED = re.compile(
+FAILED = re.compile(
     r"\bfail(?:ed|ure|s)?\b|unsuccessful|\bin ?complete\b|\b(?:is|still|under) process(?:ing)?\b|"
     r"\b(?:could|can|was|is)\s?(?:not|n'?t)\s+(?:be\s+)?(?:completed?|processed|confirm(?:ed)?|gone|go)\b|"
     r"\b(?:never|didn'?t|did not)\s+(?:arrive|land|come|show up|turn up|clear)(?:ed)?\b|"
@@ -65,8 +67,16 @@ _BACK = re.compile(
     r"\b(?:refund|reversal|reversed|refunded|returned)\b[^.]{0,60}\b(?:credited|received|successful|completed)\b|"
     r"\bcredited\b.{0,80}\b(?:refund|reversal|reversed|rev)\b|\breturned to your (?:bank |a/?c |account)|"
     r"\b(?:has|have) been (?:reversed|refunded)\b|"
-    r"\b(?:is|was|been) reversed\b|\bgot (?:my|the) (?:refund|money back)\b", re.I)
+    r"\b(?:is|was|been) reversed\b|\bgot (?:my|the) (?:refund|money back)\b|\bbeen credited back\b", re.I)
 _NOT_BACK = re.compile(r"\b(?:not|never|nahi+n?)\b[^.]{0,20}\b(?:credited|received|refunded|reversed|returned|mil[ae])\b", re.I)
+_REFUND_OF = re.compile(rf"\brefund(?:ed)?\b(?:(?!\d|₹|\brs\b)[^.;:\n]){{0,30}}(?:of\s+)?{_AMOUNT.pattern}", re.I)
+_ATM = re.compile(r"\batm\b|\bcash machine\b", re.I)
+_NO_CASH = re.compile(r"\bcash\b[^.]{0,20}\b(?:not|never|didn'?t|nahi+n?)\b|\b(?:no|not|without|didn'?t|never)\b[^.]{0,25}\bcash\b|"
+                      r"\bnot dispensed\b|\b(?:cash|paise|paisa)\b[^.]{0,15}\bnahi+n?\b", re.I)
+_WALLET = re.compile(r"\bwallet\b", re.I)
+_REAL_UPI = re.compile(r"\b(?:upi|vpa|qr)\b", re.I)
+_IMPS = re.compile(r"\bimps\b", re.I)
+_TIP = re.compile(r"\b(?:if|when|whenever|agar)\b[^.]{0,25}\b(?:payment|transaction|transfer|upi)\b", re.I)
 _REFUND = re.compile(
     r"\brefund(?:ed|s|ing)?\b|\bmoney back\b|\bback (?:in|to|into) your (?:bank |upi )?(?:account|wallet|card)\b|"
     r"\b(?:receive|get)\b.{0,25}\bback\b|\bwapas\b.{0,30}\b(?:aa|mil|kar)", re.I)
@@ -82,7 +92,7 @@ _TO_PERSON = re.compile(
     r"beneficiary|payee|receiver|recipient)\b", re.I)
 _PROMO = re.compile(r"\b(offer|sale|win|flat|upto|up to|coupon|subscribe|loan|apply now|pre-?approved)\b", re.I)
 
-_NAME = r"([A-Z][A-Za-z&'.]*(?:\s+[A-Z][A-Za-z&']*){0,3})(?![/\w])"
+_NAME = r"((?<![A-Za-z])[A-Z][A-Za-z&'.]{0,30}(?:\s+[A-Z][A-Za-z&']{0,30}){0,3})(?![/\w])"
 _PARTY = [
     re.compile(r"\b(?:to|vpa|at)\s+(?:vpa\s+)?([\w.-]{1,64}@[a-z]{2,20})\b", re.I),
     re.compile(rf"\b(?:[Tt]o|[Tt]owards)\s+(?:my\s+\w+\s+|M/s\.?\s+)?{_NAME}"),
@@ -101,8 +111,8 @@ def amounts(text: str) -> list[int]:
     for m in _AMOUNT.finditer(text):
         if _NOT_THE_AMOUNT.search(text[max(0, m.start() - 30):m.start()]):
             continue
-        value = (m.group(1) or m.group(2)).replace(",", "").rstrip(".")
-        paise = round(float(value) * 100)
+        value = (m.group(1) or m.group(3) or m.group(5)).replace(",", "").rstrip(".")
+        paise = round(float(value) * 100 * _BIG.get((m.group(2) or m.group(4) or "").lower(), 1))
         if 0 < paise <= MAX_PAISE:
             found.append(paise)
     return found
@@ -150,7 +160,7 @@ def promise(text: str) -> tuple[int, bool] | None:
     for m in _PROMISE.finditer(text):
         before = text[max(0, m.start() - 60):m.start()]
         if re.search(r"\b(within|in|takes?|expected|next|wait)\b", before, re.I) or re.match(
-                r"\s*(me|mein|mai)\b", text[m.end():], re.I):
+                r"\s*(me|mein|mai)\b", text[m.end():], re.I) or m.group(3):
             n = int(m.group(2) or m.group(1))
             if m.group(4).lower().startswith(("h", "g")):
                 n = max(1, -(-n // 24))
@@ -165,8 +175,15 @@ def reference(text: str) -> str | None:
     return None
 
 
+def references(text: str) -> list[str]:
+    """Every reference in the text, including a list such as "Ref 111 and 222"."""
+    found = [m.group(1).strip("-") for m in _REFERENCE.finditer(text) if sum(c.isdigit() for c in m.group(1)) >= 4]
+    found += re.findall(r"\b\d{10,14}\b", text) if found else []
+    return list(dict.fromkeys(found))
+
+
 def party(text: str) -> str | None:
-    if m := _SHOP.search(text):
+    if m := SHOP.search(text):
         return m.group(1)
     for pattern in _PARTY:
         for m in pattern.finditer(text):
@@ -177,35 +194,62 @@ def party(text: str) -> str | None:
 
 
 def kind_of(text: str) -> Kind:
-    failed = bool(_FAILED.search(text))
-    upi = bool(_UPI.search(text) or (_TRANSFER.search(text) and not _OTHER_RAIL.search(text)))
+    failed = bool(FAILED.search(text))
+    upi = bool(UPI.search(text) or (_TRANSFER.search(text) and not _OTHER_RAIL.search(text)))
     if _NO_DEBIT.search(text):
         return Kind.NOT_A_CLAIM
     if _BACK.search(text) and not _FUTURE.search(text) and not _NOT_BACK.search(text):
         return Kind.MONEY_BACK
-    shop = bool(_SHOP.search(text))
+    if FAILED.search(text) or _NO_CASH.search(text):
+        if _ATM.search(text) and _NO_CASH.search(text) and _DEBITED.search(text):
+            return Kind.ATM_CASH
+        if _IMPS.search(text) and FAILED.search(text) and _DEBITED.search(text):
+            return Kind.IMPS_TRANSFER
+        if _WALLET.search(text) and not _REAL_UPI.search(text) and _DEBITED.search(text) and not _REFUND.search(text):
+            return Kind.WALLET_PAYMENT
+    shop = bool(SHOP.search(text))
     if _REFUND.search(text) and (shop or _SHOPPING.search(text)) and not (upi and failed):
         return Kind.NOT_A_CLAIM if _PROMO.search(text) and not reference(text) else Kind.SHOPPING_REFUND
     if upi and failed and _DEBITED.search(text):
-        if shop or _TO_SHOP.search(text):
-            return Kind.UPI_MERCHANT
-        who = party(text)
-        if _TO_PERSON.search(text) or (who and "@" not in who):
-            return Kind.UPI_TRANSFER
-        return Kind.UPI_UNKNOWN
+        return payment_kind(text)
     return Kind.NOT_A_CLAIM
 
 
-def read(text: str, received: date) -> Reading:
-    kind = kind_of(text)
+def payment_kind(text: str) -> Kind:
+    """Person or shop, for a payment already known to have failed."""
+    if SHOP.search(text) or _TO_SHOP.search(text):
+        return Kind.UPI_MERCHANT
+    who = party(text)
+    if _TO_PERSON.search(text) or (who and "@" not in who):
+        return Kind.UPI_TRANSFER
+    return Kind.UPI_UNKNOWN
+
+
+def failed_without_debit(text: str) -> bool:
+    """A UPI payment failed, and the message does not say if money was taken."""
+    return bool(UPI.search(text) and FAILED.search(text) and amounts(text) and not _DEBITED.search(text)
+                and not _NO_DEBIT.search(text) and not _REFUND.search(text) and not _BACK.search(text)
+                and not _PROMO.search(text) and not _TIP.search(text))
+
+
+def unusable_date(text: str, received: date) -> bool:
+    """A date is written, but it can't be the day of the payment: 31-11, 12/24 or a year still to come."""
+    return bool(re.search(r"\b\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})\b", text)) and not any(
+        due for _, due in dates(text, received))
+
+
+def read(text: str, received: date, kind: Kind | None = None) -> Reading:
+    kind = kind or kind_of(text)
     if kind is Kind.NOT_A_CLAIM:
         return Reading(kind=kind)
     money, when = amounts(text), dates(text, received)
+    if kind in (Kind.SHOPPING_REFUND, Kind.MONEY_BACK) and (m := _REFUND_OF.search(text)) and (near := amounts(m.group(0))):
+        money = near
     r = Reading(
         kind=kind,
         amount_paise=money[0] if money else None,
         event_date=next((d for d, due in when if not due and d <= received + timedelta(days=1)), None),
-        party=party(text),
+        party=None if kind is Kind.ATM_CASH else party(text),
         reference=reference(text),
     )
     if kind is Kind.SHOPPING_REFUND:

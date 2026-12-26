@@ -22,14 +22,17 @@ export function Manual({ today, onAdded, c }: { today: string; onAdded: (id: str
         <select value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="upi_transfer">UPI to a person failed, money was cut</option>
           <option value="upi_merchant">UPI to a shop failed, money was cut</option>
+          <option value="imps_transfer">IMPS transfer failed, money was cut</option>
+          <option value="atm_cash">ATM gave no cash, money was cut</option>
+          <option value="wallet_payment">Wallet payment failed, money was cut</option>
           <option value="shopping_refund">A shop owes me a refund</option>
         </select>
       </label>
       <label>Amount in rupees<input name="amount_rupees" type="number" min="0.01" step="0.01" inputMode="decimal" defaultValue={c?.amount_paise ? c.amount_paise / 100 : undefined} required /></label>
       <label>{shop ? "Refund started on" : "Paid on"}<input name="event_date" type="date" max={today} defaultValue={c?.event_date ?? today} required /></label>
       {shop && <label>Promised by (leave empty if no date was given)<input name="promised_by" type="date" defaultValue={c?.due ?? undefined} /></label>}
-      <label>{shop ? "Shop" : "Paid to"}<input name="party" maxLength={120} defaultValue={c?.party ?? ""} /></label>
-      <label>{shop ? "Order number" : "UPI reference"} (optional)<input name="reference" maxLength={60} defaultValue={c?.reference ?? ""} /></label>
+      {kind !== "atm_cash" && <label>{shop ? "Shop" : "Paid to"}<input name="party" maxLength={120} defaultValue={c?.party ?? ""} /></label>}
+      <label>{shop ? "Order number" : "Reference number"} (optional)<input name="reference" maxLength={60} defaultValue={c?.reference ?? ""} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="main wide" disabled={busy}>{c ? "Save details" : "Add payment"}</button>
     </form>

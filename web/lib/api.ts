@@ -6,13 +6,20 @@ export type Case = {
   amount: string | null; amount_paise: number; event_date: string; date_assumed: boolean; due: string | null;
   days_late: number; compensation: string; compensation_paise: number; question: "payee" | "amount" | "promise" | null;
   complained_on: string | null; refunded_on: string | null; can_escalate_from: string | null; escalate_by: string | null; sample: boolean;
+  left_paise: number; back_paise: number; refused_on: string | null; reached_on: string | null;
+  reason: "store_credit" | "rejected" | null; undo: string | null; due_about: boolean;
   rule: Rule | null; higher: Rule; letter: { to: string; subject: string; body: string } | null;
   message: string; trace: Step[]; events: { on: string; text: string }[];
 };
 export type Book = { today: string; days_ahead: number; cases: Case[] };
+export type Ask = "debited" | "whose" | "store_credit" | "rejected" | "paid_on" | "twice" | "which" | "same";
+export type Answers = Partial<Record<Exclude<Ask, "which">, string>> & { which?: number[] };
+export type Advice = { title: string; steps: string[]; urgent: boolean; form: boolean; forward: string | null; source: string | null; url: string | null };
+export type Option = { amount: string; party: string | null; date: string | null };
 export type Outcome = {
-  outcome: "scam" | "not_a_claim" | "needs_info" | "case" | "money_back"; trace: Step[]; reasons: string[];
+  outcome: "scam" | "not_a_claim" | "help" | "ask" | "several" | "needs_info" | "case" | "money_back"; trace: Step[]; reasons: string[];
   injection: boolean; case: Case | null; match: Case | null; duplicate: boolean; arrived_on: string | null;
+  partial: boolean; arrived: string | null; arrived_paise: number | null; advice: Advice | null; ask: Ask | null; options: (Option | string)[]; cases: Case[];
 };
 export type Doc = { text: string; kind: "pdf" | "image" | "email" | "word" | "text"; scanned: boolean; trimmed: boolean; doubtful: string[]; received_on: string | null };
 export type Insights = {
@@ -58,12 +65,15 @@ const json = <T,>(path: string, method?: string, body?: unknown) => call(path, m
 
 export const api = {
   book: () => json<Book>("/cases"),
-  send: (text: string, received_on?: string, example = false) => json<Outcome>("/messages", "POST", { text, received_on: received_on || null, example }),
+  send: (text: string, received_on?: string, example = false, answers: Answers = {}) => json<Outcome>("/messages", "POST", { text, received_on: received_on || null, example, answers }),
+  undo: (id: string) => json<Case>(`/cases/${id}/undo`, "POST"),
+  clean: (text: string) => json<{ text: string }>("/reports/clean", "POST", { text }),
+  report: (text: string, outcome: string, problem: string) => call("/reports", "POST", { text, outcome, problem }),
   document: (file: File) => { const f = new FormData(); f.append("file", file); return json<Doc>("/documents", "POST", f); },
   manual: (body: object) => json<Case>("/cases", "POST", body),
   correct: (id: string, body: object) => json<Case>(`/cases/${id}`, "PUT", body),
   answer: (id: string, value: string) => json<Case>(`/cases/${id}/answer`, "POST", { value }),
-  mark: (id: string, what: string, on?: string) => json<Case>(`/cases/${id}/mark`, "POST", { what, on: on || null }),
+  mark: (id: string, what: string, on?: string, amount_rupees?: number) => json<Case>(`/cases/${id}/mark`, "POST", { what, on: on || null, amount_rupees: amount_rupees ?? null }),
   remove: (id: string) => call(`/cases/${id}`, "DELETE"),
   clock: (days: number) => json<Book>("/clock", "POST", { days }),
   wipe: () => call("/workspace", "DELETE"),

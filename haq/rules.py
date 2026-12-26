@@ -31,8 +31,8 @@ RULES = {
         "upi-transfer",
         "Failed UPI transfer to a person",
         "If your account was debited and the other person was not credited, the money must come "
-        "back within 1 day of the payment. After that the bank owes you ₹100 for each day of delay, "
-        "without you having to ask.",
+        "back within 1 day of the payment. After that, ₹100 is payable for each day of delay, "
+        "without anyone having to ask.",
         _TAT,
         _TAT_URL,
         1,
@@ -47,6 +47,36 @@ RULES = {
         _TAT,
         _TAT_URL,
         5,
+        100_00,
+    ),
+    Kind.IMPS_TRANSFER: Rule(
+        "imps-transfer",
+        "Failed IMPS transfer",
+        "If your account was debited and the other account was not credited, the money must come back within "
+        "1 day of the transfer. After that, ₹100 is payable for each day of delay.",
+        _TAT,
+        _TAT_URL,
+        1,
+        100_00,
+    ),
+    Kind.ATM_CASH: Rule(
+        "atm-cash",
+        "ATM gave no cash",
+        "If your account was debited but the ATM did not give the cash, the money must come back within "
+        "5 days. After that the bank owes you ₹100 for each day of delay, without you having to ask.",
+        _TAT,
+        _TAT_URL,
+        5,
+        100_00,
+    ),
+    Kind.WALLET_PAYMENT: Rule(
+        "wallet-payment",
+        "Failed wallet payment",
+        "If your wallet was debited and the shop got no confirmation, the money must come back within "
+        "1 day. After that, ₹100 is payable for each day of delay. This is for paying a shop that takes the same wallet.",
+        _TAT,
+        _TAT_URL,
+        1,
         100_00,
     ),
     Kind.SHOPPING_REFUND: Rule(
@@ -81,12 +111,15 @@ HELPLINE = Rule(
 )
 
 
+NATIONAL_HOLIDAYS = {(1, 26), (8, 15), (10, 2)}  # Republic Day, Independence Day, Gandhi Jayanti
+
+
 def add_working_days(start: date, days: int) -> date:
-    """Monday to Friday. Bank holidays are not counted, so the true date can be later."""
+    """Monday to Friday, without national holidays. State holidays vary, so the true date can be later."""
     d = start
     while days > 0:
         d += timedelta(days=1)
-        if d.weekday() < 5:
+        if d.weekday() < 5 and (d.month, d.day) not in NATIONAL_HOLIDAYS:
             days -= 1
     return d
 
@@ -116,15 +149,18 @@ def compensation(kind: Kind, due: date | None, on: date) -> int:
     return days_late(due, on) * RULES[kind].daily_paise
 
 
-def escalate_by(kind: Kind, complained_on: date) -> date | None:
-    """Last safe day to file with the RBI Ombudsman: 90 days after the 30-day wait ends.
+def escalate_by(kind: Kind, complained_on: date, refused_on: date | None = None) -> date | None:
+    """Last safe day to file with the RBI Ombudsman: 90 days after the 30-day wait ends, or after a refusal.
 
     A later reply from the bank can move this date out, never in. Shops have no such limit.
     """
-    return None if kind is Kind.SHOPPING_REFUND else complained_on + timedelta(days=30 + 90)
+    return None if kind is Kind.SHOPPING_REFUND else (
+        refused_on + timedelta(days=90) if refused_on else complained_on + timedelta(days=30 + 90))
 
 
-def can_escalate_from(kind: Kind, complained_on: date) -> date:
-    """First day the next authority will accept the complaint: after 30 (or 31) full days."""
+def can_escalate_from(kind: Kind, complained_on: date, refused_on: date | None = None) -> date:
+    """First day the next authority will accept the complaint: at once after a refusal, else after 30 (or 31) full days."""
+    if refused_on:
+        return refused_on
     wait = 31 if kind is Kind.SHOPPING_REFUND else 30
     return complained_on + timedelta(days=wait + 1)

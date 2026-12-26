@@ -6,7 +6,9 @@ from fastapi.testclient import TestClient
 
 from haq.api import app
 
-UPI = "Rs 2000 debited to Rahul via UPI but failed. Ref 635212345678"
+from .conftest import DAY
+
+UPI = f"Rs 2000 debited on {DAY} to Rahul via UPI but failed. Ref 635212345678"
 
 
 @pytest.fixture
@@ -16,7 +18,7 @@ def web():
 
 def test_case_moves_with_the_clock(web):
     case = web.post("/api/messages", json={"text": UPI}).json()["case"]
-    assert case["status"] == "waiting" and case["date_assumed"]
+    assert case["status"] == "waiting"
     later = web.post("/api/clock", json={"days": 5}).json()["cases"][0]
     assert (later["status"], later["compensation"], later["days_late"]) == ("overdue", "₹400", 4)
     assert later["letter"]["to"] == "Your bank or UPI app"
@@ -76,7 +78,7 @@ def test_manual_case_uses_the_same_rules(web):
 
 
 def test_unclear_payee_is_asked_and_answered(web):
-    text = "INR 750.00 debited from A/c XX1234 by UPI. Transaction declined. Ref 635600001111"
+    text = f"INR 750.00 debited from A/c XX1234 on {DAY} by UPI. Transaction declined. Ref 635600001111"
     c = web.post("/api/messages", json={"text": text}).json()["case"]
     assert (c["status"], c["question"], c["letter"], c["due"]) == ("needs_info", "payee", None, None)
     assert web.post(f"/api/cases/{c['id']}/answer", json={"value": "alien"}).status_code == 422
@@ -96,7 +98,7 @@ def test_user_can_correct_a_misread_case(web):
 
 
 def test_correcting_settles_an_open_question(web):
-    text = "INR 750.00 debited from A/c XX1234 by UPI. Transaction declined. Ref 635600001111"
+    text = f"INR 750.00 debited from A/c XX1234 on {DAY} by UPI. Transaction declined. Ref 635600001111"
     c = web.post("/api/messages", json={"text": text}).json()["case"]
     body = {"kind": "upi_transfer", "amount_rupees": 750, "event_date": c["event_date"]}
     assert web.put(f"/api/cases/{c['id']}", json=body).json()["status"] == "waiting"

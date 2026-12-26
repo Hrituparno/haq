@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
-from . import rules
+from . import edges, rules
 from .grounding import ground
 from .models import CLAIMS, Kind, Reading, Step, nice_date, rupees
 from .reader import BuiltInReader
@@ -40,21 +40,26 @@ class State:
     due: date | None = None
     match_id: str | None = None
     question: str | None = None
-    outcome: str | None = None  # scam, not_a_claim, needs_info, case, money_back
+    reason: str | None = None  # why a shop is being asked: store_credit or rejected
+    outcome: str | None = None  # scam, not_a_claim, help, ask, needs_info, case, money_back
     trace: list[Step] = field(default_factory=list)
+    answers: edges.Answers = field(default_factory=edges.Answers)
+    assume_date: bool = False  # one of several payments picked from one message
+    topic: str | None = None  # what to explain, when there is nothing to track
+    ask: str | None = None  # a question to settle before anything is saved
 
     def note(self, tool: str, summary: str, ok: bool = True) -> None:
         self.trace.append(Step(tool=tool, summary=summary, ok=ok))
 
 
-def missing(r: Reading) -> list[str]:
+def missing(r: Reading, reason: str | None = None) -> list[str]:
     """Facts that would change the answer, in the order to ask for them."""
     gaps = []
     if r.kind is Kind.UPI_UNKNOWN:
         gaps.append("payee")
     if r.amount_paise is None:
         gaps.append("amount")
-    if r.kind is Kind.SHOPPING_REFUND and r.promised_days is None and r.promised_by is None:
+    if r.kind is Kind.SHOPPING_REFUND and not reason and r.promised_days is None and r.promised_by is None:
         gaps.append("promise")
     return gaps
 
@@ -73,6 +78,8 @@ class Agent:
             "check_safety": self._check_safety,
             "read_message": self._read,
             "read_again": self._read_again,
+            "explain": self._explain,
+            "ask_first": self._ask_first,
             "ask_user": self._ask,
             "find_rule": self._find_rule,
             "calculate_deadline": self._calculate,
@@ -93,13 +100,17 @@ class Agent:
         if s.reading is None:
             return ["read_message"]
         second_look = ["read_again"] if self.backup.name not in s.readers_used else []
+        if s.topic:
+            return ["explain", *second_look]
+        if s.ask:
+            return ["ask_first", *second_look]
         if s.reading.kind is Kind.NOT_A_CLAIM:
             return ["dismiss", *second_look]
         if s.reading.kind is Kind.MONEY_BACK:
             return ["match_open_case", *second_look]
         if too_old(s.reading):
             return ["dismiss"]
-        if missing(s.reading):
+        if missing(s.reading, s.reason):
             return ["ask_user", *second_look]
         if s.rule is None:
             return ["find_rule", *second_look]
@@ -144,7 +155,30 @@ class Agent:
         s.reading, dropped = ground(raw, s.text, s.received)
         if dropped:
             s.note("check_facts", f"Dropped {', '.join(dropped)}: not backed by the message.", ok=False)
-        s.note(tool, _describe(s.reading))
+        self._edges(s)
+        s.note(tool, "Read your message." if (s.topic or s.ask) and s.reading.kind is Kind.NOT_A_CLAIM else _describe(s.reading))
+
+    def _edges(self, s: State) -> None:
+        """Is this an awkward one? Decided by code, whichever reader was used."""
+        assert s.reading
+        s.topic = s.ask = None
+        s.reading, ended = edges.apply(s.text, s.reading, s.answers, s.received)
+        s.reason = "store_credit" if s.answers.store_credit == "no" else "rejected" if s.answers.rejected == "yes" else None
+        s.topic = ended or edges.topic(s.text, s.reading.kind)
+        if s.topic != ended and any(v is not None for v in s.answers.model_dump().values()):
+            s.topic = s.topic if s.topic in ("unauthorised", "wrong_id") else None  # the answer already settled it
+        if not s.topic:
+            s.ask = edges.question(s.text, s.reading, s.answers, s.received, s.assume_date)
+
+    def _explain(self, s: State) -> None:
+        s.outcome = "help"
+        s.note("explain", "This isn't something I can track, but I can tell you what to do."
+               if s.topic not in ("not_debited", "store_credit_ok", "left_alone") else "Nothing to track here.")
+
+    def _ask_first(self, s: State) -> None:
+        assert s.ask
+        s.question, s.outcome = s.ask, "ask"
+        s.note("ask_first", edges.QUESTIONS[s.ask])
 
     def _read(self, s: State) -> None:
         self._read_with(s, "read_message", self.backup if s.safety and s.safety.injection else self.reader)
@@ -155,7 +189,7 @@ class Agent:
     def _ask(self, s: State) -> None:
         assert s.reading
         self._settle_date(s)
-        s.question = missing(s.reading)[0]
+        s.question = missing(s.reading, s.reason)[0]
         s.outcome = "needs_info"
         s.note("ask_user", {"payee": "I can't tell if this was paid to a person or a shop, and the deadline differs.",
                             "amount": "The message does not say how much.",
@@ -206,13 +240,15 @@ class Policy:
     """The built-in planner. The guard lists the usual next step first."""
 
     def choose(self, s: State, options: list[str]) -> str:
-        weak = s.reading and (s.reading.kind is Kind.NOT_A_CLAIM or missing(s.reading))
+        weak = s.reading and (s.ask or s.reading.kind is Kind.NOT_A_CLAIM or missing(s.reading, s.reason))
         return "read_again" if weak and "read_again" in options else options[0]
 
 
 def _describe(r: Reading) -> str:
     label = {Kind.UPI_TRANSFER: "A failed UPI transfer to a person", Kind.UPI_MERCHANT: "A failed UPI payment to a shop",
-             Kind.UPI_UNKNOWN: "A failed UPI payment", Kind.SHOPPING_REFUND: "A refund a shop has promised",
+             Kind.UPI_UNKNOWN: "A failed UPI payment", Kind.IMPS_TRANSFER: "A failed IMPS transfer",
+             Kind.ATM_CASH: "An ATM that took money but gave no cash", Kind.WALLET_PAYMENT: "A failed wallet payment",
+             Kind.SHOPPING_REFUND: "A refund a shop has promised",
              Kind.MONEY_BACK: "Money that has come back", Kind.NOT_A_CLAIM: "Nothing here shows money owed to you"}[r.kind]
     if r.kind in CLAIMS and r.amount_paise:
         label += f", {rupees(r.amount_paise)}"

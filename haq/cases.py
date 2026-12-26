@@ -34,9 +34,21 @@ def kind(c: Case) -> Kind:
     return Kind(c.kind)
 
 
+def outstanding(c: Case) -> int:
+    """What is still to come back, after any part refund."""
+    return 0 if c.refunded_on or c.reached_on else max(0, (c.amount_paise or 0) - (c.received_paise or 0))
+
+
+def returned(c: Case) -> int:
+    """What has come back so far. A closed case may have settled for less than the full amount."""
+    if c.received_paise is not None:
+        return c.received_paise
+    return (c.amount_paise or 0) if c.refunded_on else 0
+
+
 def owed(c: Case, today: date) -> int:
     """Possible compensation. It stops growing on the day the money comes back."""
-    if c.question:
+    if c.question or c.reached_on:
         return 0
     return rules.compensation(kind(c), c.due, min(c.refunded_on or today, today))
 
@@ -44,12 +56,14 @@ def owed(c: Case, today: date) -> int:
 def status(c: Case, today: date) -> Status:
     if c.question:
         return Status.NEEDS_INFO
+    if c.reached_on:
+        return Status.CLOSED
     if c.refunded_on:
         return Status.COMPENSATION if owed(c, today) and not c.compensated_on else Status.CLOSED
     if c.escalated_on:
         return Status.ESCALATED
     if c.complained_on:
-        return Status.ESCALATE if today >= rules.can_escalate_from(kind(c), c.complained_on) else Status.COMPLAINED
+        return Status.ESCALATE if today >= rules.can_escalate_from(kind(c), c.complained_on, c.refused_on) else Status.COMPLAINED
     if c.due is None:
         return Status.NO_DATE
     return Status.OVERDUE if today > c.due else Status.WAITING
@@ -74,7 +88,7 @@ def open_case(workspace: str, s: State) -> Case:
     assert r and r.event_date
     c = Case(workspace=workspace, message=s.text, kind=r.kind, amount_paise=r.amount_paise, event_date=r.event_date,
              date_assumed=s.date_assumed, party=(r.party or "")[:120] or None, reference=(r.reference or "")[:60] or None,
-             due=s.due, question=s.question, trace=[t.model_dump() for t in s.trace],
+             due=s.due, question=s.question, reason=s.reason, trace=[t.model_dump() for t in s.trace],
              promise=r.model_dump(mode="json", include={"promised_days", "promised_working_days", "promised_by"}))
     log(c, s.today, "Case opened.")
     refresh(c, s.today)
@@ -136,7 +150,9 @@ def rewind(c: Case, today: date) -> bool:
     """
     if c.event_date > today:
         return False
-    for name in ("complained_on", "escalated_on", "refunded_on", "compensated_on"):
+    while c.steps and date.fromisoformat(c.steps[-1]["on"]) > today:
+        _take_back(c)
+    for name in ("complained_on", "refused_on", "escalated_on", "refunded_on", "reached_on", "compensated_on"):
         if (d := getattr(c, name)) and d > today:
             setattr(c, name, None)
     c.events[:] = [e for e in c.events if e.on <= today] or [Event(on=today, text="Case opened.")]
@@ -147,7 +163,7 @@ def rewind(c: Case, today: date) -> bool:
 def correct(c: Case, r: Reading, today: date) -> None:
     """Replace the facts with the user's own. Raises ValueError if they clash with steps already recorded."""
     assert r.event_date
-    if any(d and d < r.event_date for d in (c.complained_on, c.escalated_on, c.refunded_on, c.compensated_on)):
+    if any(d and d < r.event_date for d in (c.complained_on, c.refused_on, c.escalated_on, c.refunded_on, c.reached_on, c.compensated_on)):
         raise ValueError("That date is after a step you already recorded on this case.")
     c.kind, c.amount_paise, c.event_date = r.kind, r.amount_paise, r.event_date
     c.party, c.reference, c.date_assumed, c.question = r.party, r.reference, False, None
@@ -164,22 +180,71 @@ def _check_day(c: Case, on: date, today: date) -> None:
         raise ValueError("That date is before the payment.")
 
 
-def mark(c: Case, what: str, on: date, today: date) -> None:
+STEP_FIELDS = ("complained_on", "refused_on", "escalated_on", "refunded_on", "reached_on", "compensated_on", "received_paise")
+STEP_NAMES = {"complained": "complaint sent", "refused": "complaint refused", "escalated": "taken higher", "refunded": "money back",
+              "settled": "money back", "partial": "part of the money back", "reached": "money reached them",
+              "compensated": "extra money received"}
+
+
+def mark(c: Case, what: str, on: date, today: date, paise: int | None = None) -> None:
     """Record something the user did or saw. Raises ValueError when it does not fit the case."""
     now = status(c, today)
     _check_day(c, on, today)
+    if c.complained_on and what in ("refused", "escalated") and on < c.complained_on:
+        raise ValueError("That date is before you complained.")
+    before = {f: _plain(getattr(c, f)) for f in STEP_FIELDS}
+    unpaid = not c.refunded_on and not c.reached_on and now is not Status.NEEDS_INFO
     if what == "complained" and now in (Status.OVERDUE, Status.NO_DATE):
         c.complained_on = on
         log(c, on, "You sent the complaint.")
+    elif what == "refused" and now in (Status.COMPLAINED, Status.ESCALATE) and not c.refused_on:
+        c.refused_on = on
+        log(c, on, "They refused your complaint.")
     elif what == "escalated" and now is Status.ESCALATE:
         c.escalated_on = on
         log(c, on, "You took the complaint higher.")
-    elif what == "refunded" and not c.refunded_on and now is not Status.NEEDS_INFO:
+    elif what == "refunded" and unpaid:
         c.refunded_on = on
+        c.received_paise = c.amount_paise
         log(c, on, "The money came back.")
+    elif what in ("partial", "settled") and unpaid:
+        if kind(c) is not Kind.SHOPPING_REFUND:
+            raise ValueError("Only a shop refund can come back in parts.")
+        if not paise or not 0 < paise < outstanding(c):
+            raise ValueError(f"Enter an amount below {rupees(outstanding(c))}.")
+        c.received_paise = (c.received_paise or 0) + paise
+        if what == "settled":
+            c.refunded_on = on
+            log(c, on, f"{rupees(paise)} came back, and you said that is all of it.")
+        else:
+            log(c, on, f"{rupees(paise)} came back. {rupees(outstanding(c))} is still due.")
+    elif what == "reached" and unpaid and kind(c) in (Kind.UPI_TRANSFER, Kind.IMPS_TRANSFER):
+        c.reached_on = on
+        log(c, on, "The money reached the other person.")
     elif what == "compensated" and now is Status.COMPENSATION:
         c.compensated_on = on
         log(c, on, "You received the compensation.")
     else:
         raise ValueError("That step does not fit this case right now.")
+    c.steps = [*(c.steps or []), {"what": what, "on": on.isoformat(), "before": before}]
+    refresh(c, today)
+
+
+def _plain(v: date | int | None) -> str | int | None:
+    return v.isoformat() if isinstance(v, date) else v
+
+
+def _take_back(c: Case) -> str:
+    last = (c.steps or [])[-1]
+    for f, v in last["before"].items():
+        setattr(c, f, date.fromisoformat(v) if isinstance(v, str) else v)
+    c.steps = (c.steps or [])[:-1]
+    return last["what"]
+
+
+def undo(c: Case, today: date) -> None:
+    """Take back the last step the user recorded."""
+    if not c.steps:
+        raise ValueError("There is nothing to undo.")
+    log(c, today, f"You undid: {STEP_NAMES[_take_back(c)]}.")
     refresh(c, today)
