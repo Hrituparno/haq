@@ -18,6 +18,8 @@ const paths = {
   search: "M11 18a7 7 0 100-14 7 7 0 000 14zM16.500 16.500L21 21",
   bell: "M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 21h4",
   clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3.500 2",
+  menu: "M5 8h14M5 16h14",
+  camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z",
   check: "M5 12.500l4.500 4.500L19 7.500",
 };
 export type IconName = keyof typeof paths;

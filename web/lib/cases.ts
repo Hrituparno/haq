@@ -5,20 +5,47 @@ export const title = (c: Case) => c.party ?? (isShop(c) ? "Online shop" : "UPI p
 export const NEEDS_YOU: Status[] = ["needs_info", "no_date", "overdue", "escalate", "compensation"];
 export const needsYou = (c: Case) => NEEDS_YOU.includes(c.status);
 export const late = (c: Case) => `${c.days_late} day${c.days_late === 1 ? "" : "s"} late`;
-export const tone = (c: Case) => (c.status === "closed" ? "good" : needsYou(c) ? "act" : "wait");
-const short = (iso: string) => day(iso).replace(/ \d{4}$/, "");
 
-export function label(c: Case): string {
+/** The colour a payment wears everywhere: red needs you, blue is waiting, yellow is a question, green is back. */
+export type Look = "red" | "blue" | "yellow" | "green";
+export const look = (c: Case): Look => c.status === "needs_info" ? "yellow" : c.status === "closed" ? "green" : needsYou(c) ? "red" : "blue";
+
+/** What is still to come: the money and any delay amount, or only the delay amount once the money is back. */
+export const stillOwed = (c: Case) => c.status === "closed" ? 0 : (c.refunded_on ? 0 : c.amount_paise) + c.compensation_paise;
+
+export const short = (iso: string) => day(iso).replace(/ \d{4}$/, "");
+
+const daysTo = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
+export const daysLeft = (c: Case, today: string) => (c.due ? Math.max(0, daysTo(today, c.due)) : 0);
+export const passed = (c: Case, today: string) => (c.due ? Math.min(1, Math.max(0.03, daysTo(c.event_date, today) / Math.max(1, daysTo(c.event_date, c.due)))) : 0);
+
+export function label(c: Case, today: string): string {
   switch (c.status) {
-    case "needs_info": return "Answer needed";
+    case "needs_info": return "One answer needed";
     case "no_date": return "No date given";
-    case "waiting": return `Due ${short(c.due!)}`;
+    case "waiting": { const n = daysLeft(c, today); return n === 0 ? "Due today" : `${n} day${n === 1 ? "" : "s"} left`; }
     case "overdue": return late(c);
     case "complained": return "Complaint sent";
-    case "escalate": return "Take it higher";
+    case "escalate": return `Complained ${short(c.complained_on!)}`;
     case "escalated": return "Escalated";
-    case "compensation": return `${c.compensation} more due?`;
-    case "closed": return "Money back";
+    case "compensation": return "Extra still due?";
+    case "closed": return `Back ${short(c.refunded_on!)}`;
+  }
+}
+
+/** The sentence that leads into the big number. */
+export function lead(c: Case): string {
+  const who = title(c), shop = isShop(c), who2 = c.party ? ` to ${c.party}` : "";
+  switch (c.status) {
+    case "needs_info": return "I need one answer about this payment";
+    case "no_date": return `${who} owes you a refund`;
+    case "waiting": return shop ? `${who} has until ${short(c.due!)} to pay you` : `This payment${who2} failed. It should be back by ${short(c.due!)}`;
+    case "overdue": return shop ? `${who} promised this by ${short(c.due!)}` : `${c.amount}${who2} never arrived. Your bank may owe you`;
+    case "complained": return shop ? `${who} has your complaint. You're owed` : "Your bank has your complaint. You may be owed";
+    case "escalate": return "Your complaint is a month old. You may be owed";
+    case "escalated": return `The ${c.higher.title} has your complaint. You may be owed`;
+    case "compensation": return `Your ${c.amount} came back ${late(c)}. Your bank may still owe you`;
+    case "closed": return `This came back on ${short(c.refunded_on!)}`;
   }
 }
 

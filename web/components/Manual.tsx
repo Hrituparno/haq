@@ -31,7 +31,7 @@ export function Manual({ today, onAdded, c }: { today: string; onAdded: (id: str
       <label>{shop ? "Shop" : "Paid to"}<input name="party" maxLength={120} defaultValue={c?.party ?? ""} /></label>
       <label>{shop ? "Order number" : "UPI reference"} (optional)<input name="reference" maxLength={60} defaultValue={c?.reference ?? ""} /></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="main wide" disabled={busy}>{c ? "Save details" : "Add case"}</button>
+      <button className="main wide" disabled={busy}>{c ? "Save details" : "Add payment"}</button>
     </form>
   );
 }

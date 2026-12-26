@@ -4,9 +4,9 @@ An agent that catches money you are owed and forgot to chase: failed UPI payment
 
 Show it a message or a document. It works out who owes you, finds the official rule, watches the deadline and prepares the complaint. You confirm the facts and send it yourself.
 
-**[Try it live](https://haq-38wg.onrender.com)** and tap "Explore the demo". The free server sleeps when idle, so the first visit can take a minute.
+**[Try it live](https://haq-38wg.onrender.com)** and tap "See it with demo payments". The free server sleeps when idle, so the first visit can take a minute.
 
-![Haq on a phone: home, a late payment, and insights](docs/images/app.png)
+![Haq on a phone: payments as colour bands, a late payment gaining ₹100 a day, and the agent showing its checks](docs/images/app.png)
 
 **What to look at**
 
@@ -33,6 +33,12 @@ A planner picks the next tool, and a guard allows only tools whose preconditions
 - **Messages are data.** Text that tries to give the agent orders is flagged and kept away from the model (`haq/safety.py`).
 - **Status is derived.** A case's state is worked out from its facts and today's date, so it can't go stale (`haq/cases.py`).
 - **Late refunds stay open.** If a failed UPI payment comes back late, compensation of ₹100 a day may still be owed. Haq tracks that separately.
+
+## The screens
+
+Each payment is a band of colour, sized by its amount: red needs you, blue is waiting, yellow has a question and green is back. Open one and every late day is a ₹100 coin. When you add a message, the agent shows each check it made and asks "Did I read this right?" before you rely on it.
+
+![Haq on a wide screen](docs/images/desktop.png)
 
 ## Documents
 

@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, money, type Book, type Insights } from "@/lib/api";
-import { Icon } from "./Icon";
 
 const periods = [[3, "3 months"], [6, "6 months"], [12, "12 months"]] as const;
 const month = (iso: string, long = false) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", long ? { month: "long", year: "numeric" } : { month: "short" });
@@ -29,20 +28,20 @@ export function InsightsView({ book, onChange }: { book: Book | null; onChange: 
       <h1>Insights</h1>
       {error && <p className="error block" role="alert">{error}</p>}
       {!i && !error && <p className="block hint">Working out your numbers.</p>}
-      {i && i.has_sample && <div className="block notice"><p><b>You&apos;re in the demo.</b> Cases marked Demo are made up.</p>
+      {i && i.has_sample && <div className="block notice"><p><b>You&apos;re in the demo.</b> Demo payments are made up.</p>
         <button type="button" disabled={busy} onClick={sample(api.removeSample)}>End demo</button></div>}
       {i && i.cases === 0 && i.agent.messages === 0
         ? <section className="block empty"><h2>Nothing to measure yet</h2>
-          <p>Once you add cases, you&apos;ll see what came back, who keeps you waiting and what you can still claim.</p>
+          <p>Once you add payments, you&apos;ll see what came back, who keeps you waiting and what you can still claim.</p>
           <button type="button" className="main" disabled={busy} onClick={sample(api.addSample)}>{busy ? "Loading" : "Explore the demo"}</button></section>
         : i && <>
           <div className="chips" role="group" aria-label="Period">{periods.map(([n, name]) => <button key={n} type="button" aria-pressed={n === months} onClick={() => setMonths(n)}>{name}</button>)}</div>
           <Money i={i} />
           {i.notes.length > 0 && <section className="block"><h2>Worth knowing</h2><ul className="notes">{i.notes.map((n) => <li key={n}>{n}</li>)}</ul></section>}
           {i.cases > 0 && <Months i={i} />}
-          {i.stages.length > 0 && <Bars title="Where the rest is stuck" rows={i.stages.map((s) => ({ key: s.key, name: s.name, note: count(s.cases, "case"), value: s.amount, show: money(s.amount) }))} />}
-          {i.waits.some((w) => w.late > 0) && <Bars title="Who keeps you waiting" sub="Average days past the deadline. Cases still open count up to today."
-            rows={i.waits.map((w) => ({ key: w.name, name: w.name, note: count(w.cases, "case") + (w.open ? `, ${w.open} still open` : ""), value: w.late, show: w.late ? `${w.late} days` : "On time" }))} />}
+          {i.stages.length > 0 && <Bars title="Where the rest is stuck" rows={i.stages.map((s) => ({ key: s.key, name: s.name, note: count(s.cases, "payment"), value: s.amount, show: money(s.amount) }))} />}
+          {i.waits.some((w) => w.late > 0) && <Bars title="Who keeps you waiting" sub="Average days past the deadline. Payments still open count up to today."
+            rows={i.waits.map((w) => ({ key: w.name, name: w.name, note: count(w.cases, "payment") + (w.open ? `, ${w.open} still open` : ""), value: w.late, show: w.late ? `${w.late} days` : "On time" }))} />}
           {i.agent.messages > 0 && <Agent i={i} />}
         </>}
     </div>
@@ -55,7 +54,7 @@ function Money({ i }: { i: Insights }) {
   const all = i.back + i.out;
   return (
     <section className="block"><h2>Money back</h2>
-      {all === 0 ? <p>No cases in this period.</p> : <>
+      {all === 0 ? <p>No payments in this period.</p> : <>
         <p className="headline">{money(i.back)} <span>of {money(all)}</span></p>
         <div className="share" aria-hidden="true">{i.back > 0 && <i className="c-back" style={{ flexGrow: i.back }} />}{i.out > 0 && <i className="c-out" style={{ flexGrow: i.out }} />}</div>
         <dl className="facts">
@@ -114,7 +113,6 @@ function Agent({ i }: { i: Insights }) {
     <Bars title="What the agent did" sub={`${count(a.messages, "message")} checked${a.readers.length ? ` with the ${a.readers.join(" and ")}` : ""}. Haq counts these without keeping messages it turned away.`}
       rows={a.outcomes.map((o) => ({ key: o.key, name: o.name, value: o.count, show: String(o.count) }))}>
       {facts.length > 0 && <ul className="notes">{facts.map((f) => <li key={f}>{f}</li>)}</ul>}
-      <p><a className="more" href="#about">See how accurate it is <Icon name="info" size={18} /></a></p>
     </Bars>
   );
 }
