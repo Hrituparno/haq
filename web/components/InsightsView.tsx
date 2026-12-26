@@ -29,12 +29,12 @@ export function InsightsView({ book, onChange }: { book: Book | null; onChange: 
       <h1>Insights</h1>
       {error && <p className="error block" role="alert">{error}</p>}
       {!i && !error && <p className="block hint">Working out your numbers.</p>}
-      {i && i.has_sample && <div className="block notice"><p><b>Sample data is included.</b> These cases are made up so you can explore.</p>
-        <button type="button" disabled={busy} onClick={sample(api.removeSample)}>Remove sample data</button></div>}
+      {i && i.has_sample && <div className="block notice"><p><b>You&apos;re in the demo.</b> Cases marked Demo are made up.</p>
+        <button type="button" disabled={busy} onClick={sample(api.removeSample)}>End demo</button></div>}
       {i && i.cases === 0 && i.agent.messages === 0
         ? <section className="block empty"><h2>Nothing to measure yet</h2>
           <p>Once you add cases, you&apos;ll see what came back, who keeps you waiting and what you can still claim.</p>
-          <button type="button" className="main" disabled={busy} onClick={sample(api.addSample)}>{busy ? "Loading" : "Load sample data"}</button></section>
+          <button type="button" className="main" disabled={busy} onClick={sample(api.addSample)}>{busy ? "Loading" : "Explore the demo"}</button></section>
         : i && <>
           <div className="chips" role="group" aria-label="Period">{periods.map(([n, name]) => <button key={n} type="button" aria-pressed={n === months} onClick={() => setMonths(n)}>{name}</button>)}</div>
           <Money i={i} />

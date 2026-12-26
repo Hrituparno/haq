@@ -4,6 +4,7 @@ import { api, day, type Case } from "@/lib/api";
 import { isShop, label, late, stages, title, tone } from "@/lib/cases";
 import { Icon } from "./Icon";
 import { Avatar } from "./Row";
+import { Manual } from "./Manual";
 import { Sheet } from "./Sheet";
 import { Steps } from "./Steps";
 
@@ -12,7 +13,7 @@ type Act = (work: () => Promise<unknown>) => () => Promise<boolean>;
 export function CaseView({ c, today, onChange }: { c: Case; today: string; onChange: () => Promise<void> }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<"" | "letter" | "returned" | "delete">("");
+  const [sheet, setSheet] = useState<"" | "letter" | "returned" | "delete" | "fix">("");
   const act: Act = (work) => async () => {
     setBusy(true); setError("");
     try { await work(); await onChange(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
@@ -28,7 +29,7 @@ export function CaseView({ c, today, onChange }: { c: Case; today: string; onCha
         <h1>{title(c)}</h1>
         <p className="amount">{c.amount ?? "₹ ?"}</p>
         <p className={`pill ${tone(c)}`}>{label(c)}</p>
-        {c.sample && <p className="hint">Sample case</p>}
+        {c.sample && <p className="hint">Demo case</p>}
       </header>
 
       <section className="next" aria-label="Next step">
@@ -53,6 +54,7 @@ export function CaseView({ c, today, onChange }: { c: Case; today: string; onCha
       </section>
 
       <section className="block">
+        <button type="button" className="wide" onClick={() => setSheet("fix")}><Icon name="pen" size={18} /> Fix details</button>
         {c.reference && <p className="fact"><span>{isShop(c) ? "Order number" : "UPI reference"}</span><b>{c.reference}</b></p>}
         {c.rule && <details><summary>The rule behind this</summary><p>{c.rule.plain}</p><p><a href={c.rule.url} target="_blank" rel="noreferrer">{c.rule.source}</a></p></details>}
         <details><summary>What the agent did</summary><Steps steps={c.trace} /></details>
@@ -67,6 +69,7 @@ export function CaseView({ c, today, onChange }: { c: Case; today: string; onCha
         }} /></Sheet>}
       {sheet === "returned" && <Sheet title="Money came back" onClose={() => setSheet("")}>
         <Returned c={c} today={today} error={error} busy={busy} save={async (on) => { if (await act(() => api.mark(c.id, "refunded", on))()) setSheet(""); }} /></Sheet>}
+      {sheet === "fix" && <Sheet title="Fix the details" onClose={() => setSheet("")}><Manual today={today} c={c} onAdded={async () => { await onChange(); setSheet(""); }} /></Sheet>}
       {sheet === "delete" && <Sheet title="Delete this case?" onClose={() => setSheet("")}>
         <p>This removes the message and its history. It can&apos;t be undone.</p>
         {error && <p className="error" role="alert">{error}</p>}

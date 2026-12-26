@@ -137,6 +137,7 @@ Day = Annotated[date, AfterValidator(_recent)]
 class MessageIn(BaseModel):
     text: Annotated[str, Field(max_length=4000), AfterValidator(_clean), Field(min_length=5)]
     received_on: Day | None = None
+    example: bool = False  # one of the app's own made-up messages
 
 
 class ManualIn(BaseModel):
@@ -180,7 +181,7 @@ def add_message(body: MessageIn, db: Db, w: Space) -> dict:
     began = time.perf_counter()
     s = agent.run(State(text=body.text, received=received, today=today, find_match=find_match))
     if db.query(Run).filter_by(workspace=w.id).count() < 5000:
-        db.add(sample.record(w.id, s, round((time.perf_counter() - began) * 1000)))
+        db.add(sample.record(w.id, s, round((time.perf_counter() - began) * 1000), body.example))
     out = {"outcome": s.outcome, "trace": s.trace, "reasons": s.safety.reasons if s.safety else [],
            "injection": bool(s.safety and s.safety.injection), "case": None, "match": None, "duplicate": False,
            "arrived_on": s.reading.event_date if s.reading and s.outcome == "money_back" else None}
@@ -195,6 +196,7 @@ def add_message(body: MessageIn, db: Db, w: Space) -> dict:
         else:
             check_room(db, w)
             c = cases.open_case(w.id, s)
+            c.sample = body.example
             db.add(c)
             db.flush()
             out["case"] = view(c, today)
@@ -207,20 +209,31 @@ def check_room(db: Session, w: Workspace) -> None:
         raise HTTPException(409, "You have reached 200 cases. Delete some to add more.")
 
 
-@app.post("/api/cases")
-def add_by_hand(body: ManualIn, db: Db, w: Space) -> dict:
-    """For messages the agent misreads: the user states the facts, the same rules apply."""
-    today = today_for(w)
+def facts(body: ManualIn, today: date) -> Reading:
     if body.event_date > today:
         raise HTTPException(422, "That date is in the future.")
     if body.event_date < rules.RULE_START:
         raise HTTPException(422, f"These rules began on {nice_date(rules.RULE_START)}. Enter a later date.")
     if body.promised_by and body.promised_by < body.event_date:
         raise HTTPException(422, "The promised date is before the refund was started.")
+    return Reading(kind=Kind(body.kind), amount_paise=round(body.amount_rupees * 100), event_date=body.event_date,
+                   party=body.party or None, reference=body.reference or None,
+                   promised_by=body.promised_by if body.kind == "shopping_refund" else None)
+
+
+@app.put("/api/cases/{case_id}")
+def correct(case_id: str, body: ManualIn, db: Db, w: Space) -> dict:
+    """The user corrects what the agent read. Their word replaces every fact and the deadline is worked out again."""
+    r = facts(body, today_for(w))
+    return _change(db, w, case_id, lambda c, t: cases.correct(c, r, t))
+
+
+@app.post("/api/cases")
+def add_by_hand(body: ManualIn, db: Db, w: Space) -> dict:
+    """For messages the agent misreads: the user states the facts, the same rules apply."""
+    today = today_for(w)
+    r = facts(body, today)
     check_room(db, w)
-    r = Reading(kind=Kind(body.kind), amount_paise=round(body.amount_rupees * 100), event_date=body.event_date,
-                party=body.party.strip() or None, reference=body.reference.strip() or None,
-                promised_by=body.promised_by if body.kind == "shopping_refund" else None)
     s = State(text="Entered by hand.", received=today, today=today, reading=r,
               due=rules.deadline(r.kind, body.event_date, r))
     s.note("entered_by_hand", "You gave the facts yourself.")
@@ -304,16 +317,20 @@ def reminder(case_id: str, db: Db, w: Space) -> Response:
 @app.post("/api/clock")
 def set_clock(body: ClockIn, db: Db, w: Space) -> dict:
     """Demo control: move this workspace's date. Going back undoes whatever was dated later."""
-    if body.days < w.days_ahead:
-        w.days_ahead = body.days
+    move_clock(db, w, body.days)
+    db.commit()
+    return list_cases(db, w)
+
+
+def move_clock(db: Session, w: Workspace, days: int) -> None:
+    back = days < w.days_ahead
+    w.days_ahead = days
+    if back:
         today = today_for(w)
         for c in db.query(Case).filter_by(workspace=w.id):
             if not cases.rewind(c, today):
                 db.delete(c)
         db.execute(delete(Run).where(Run.workspace == w.id, Run.on > today))
-    w.days_ahead = body.days
-    db.commit()
-    return list_cases(db, w)
 
 
 @app.get("/api/insights")
@@ -325,7 +342,7 @@ def get_insights(db: Db, w: Space, months: Annotated[int, Query(ge=1, le=12)] = 
 @app.post("/api/sample", status_code=204)
 def add_sample(db: Db, w: Space) -> None:
     """Fill the ledger with made-up history. Does nothing if it is already there."""
-    if not db.query(Case).filter_by(workspace=w.id, sample=True).first():
+    if db.query(Run).filter_by(workspace=w.id, sample=True).count() < len(sample.HISTORY):
         check_room(db, w)
         db.add_all(sample.load(w.id, today_for(w)))
         db.commit()
@@ -336,6 +353,8 @@ def remove_sample(db: Db, w: Space) -> None:
     for c in db.query(Case).filter_by(workspace=w.id, sample=True):
         db.delete(c)
     db.execute(delete(Run).where(Run.workspace == w.id, Run.sample))
+    db.flush()
+    move_clock(db, w, 0)  # skipping ahead belongs to the demo, so it ends with it
     db.commit()
 
 

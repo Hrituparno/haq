@@ -57,3 +57,5 @@ Sources are stored with each rule in `haq/rules.py`.
 - Insights are computed on request from cases and message counts. Messages the agent turns away are counted, never kept.
 - Moving the demo date back undoes anything dated later, so the ledger never shows a refund from the future.
 - Documents are identified by content, not name. Text from a picture is always shown to the user first, with doubtful numbers named, because one wrong digit in a reference ruins a complaint.
+- Every case is confirmed by the user, who can fix any fact or remove it. At the current accuracy, saving silently would be wrong too often.
+- Moving the date is a demo feature. It appears only with demo cases and ends with them, so it can't confuse someone tracking real money.

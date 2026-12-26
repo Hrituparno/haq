@@ -52,3 +52,20 @@ def test_sample_loads_once_and_leaves_real_cases_alone(web):
     assert [c["sample"] for c in web.get("/api/cases").json()["cases"]] == [False]
     i = web.get("/api/insights").json()
     assert (i["has_sample"], i["agent"]["messages"]) == (False, 1)
+
+
+def test_ending_the_demo_restores_today_and_keeps_real_cases(web):
+    web.post("/api/messages", json={"text": "Rs 2000 debited to Rahul via UPI but failed."})
+    web.post("/api/messages", json={"text": "Rs 75 debited to Asha via UPI but failed.", "example": True})
+    web.post("/api/sample")
+    web.post("/api/clock", json={"days": 30})
+    web.delete("/api/sample")
+    now = web.get("/api/cases").json()
+    assert (now["days_ahead"], [(c["amount"], c["status"]) for c in now["cases"]]) == (0, [("₹2,000", "waiting")])
+
+
+def test_saved_scores_sit_side_by_side():
+    from evals.run import merge
+    a = merge({}, {"reader": "qwen3:8b", "n": 1})
+    b = merge(merge(a, {"reader": "built-in reader", "n": 2}), {"reader": "qwen3:8b", "n": 3})
+    assert [(r["reader"], r["n"]) for r in b["readers"]] == [("built-in reader", 2), ("qwen3:8b", 3)]

@@ -34,7 +34,7 @@ export function AddSheet({ start, today, onClose, onSaved }: { start: AddMode; t
     setBusy(kind); setError("");
     try { await work(); } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
   }
-  const check = (t: string) => run("check", async () => { const r = await api.send(t, received); await onSaved(); setResult(r); });
+  const check = (t: string, example = false) => run("check", async () => { const r = await api.send(t, received, example); await onSaved(); setResult(r); });
   const upload = (f?: File) => f && !busy && run("file", async () => {
     if (f.size > 5 * 1024 * 1024) throw new Error("That file is over 5 MB. Try a smaller one.");
     const d = await api.document(f);
@@ -43,14 +43,14 @@ export function AddSheet({ start, today, onClose, onSaved }: { start: AddMode; t
   const picker = <input ref={file} type="file" hidden accept=".pdf,.docx,.eml,.txt,.html,image/*,application/pdf,text/plain,message/rfc822" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />;
   const open = (id: string) => { onClose(); location.hash = `case-${id}`; };
 
-  if (result) return <Result r={result} onClose={onClose} open={open} onSaved={onSaved} byHand={() => { setResult(null); setMode("manual"); }} />;
+  if (result) return <Result today={today} r={result} onClose={onClose} open={open} onSaved={onSaved} byHand={() => { setResult(null); setMode("manual"); }} />;
   const heading = { message: doc ? "Check what I read" : "Check a message", file: "Upload a document", manual: "Enter the details", examples: "Try an example" }[mode];
   return (
     <Sheet title={heading} onClose={onClose}>
       {error && <p className="error" role="alert">{error}</p>}
       {mode === "manual" && <Manual today={today} onAdded={async (id) => { await onSaved(); open(id); }} />}
       {mode === "examples" && <ul className="list plain">{examples(today).map((x) => (
-        <li key={x.name}><button type="button" className="row" disabled={!!busy} onClick={() => check(x.text)}>
+        <li key={x.name}><button type="button" className="row" disabled={!!busy} onClick={() => check(x.text, true)}>
           <span className="avatar a0"><Icon name={x.icon} /></span><span className="row-main"><b>{x.name}</b><span>{x.note}</span></span></button></li>))}</ul>}
       {picker}
       {mode === "file" && <>
@@ -97,11 +97,13 @@ function Receipt({ c }: { c: Case }) {
   return <dl className="receipt">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
 
-function Result({ r, onClose, open, onSaved, byHand }: { r: Outcome; onClose: () => void; open: (id: string) => void; onSaved: () => Promise<void>; byHand: () => void }) {
+function Result({ today, r, onClose, open, onSaved, byHand }: { today: string; r: Outcome; onClose: () => void; open: (id: string) => void; onSaved: () => Promise<void>; byHand: () => void }) {
   const [error, setError] = useState("");
+  const [fixing, setFixing] = useState(false);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => head.current?.focus(), []);
   const m = r.match;
+  if (fixing && r.case) return <Sheet title="Fix the details" onClose={onClose}><Manual today={today} c={r.case} onAdded={async (id) => { await onSaved(); open(id); }} /></Sheet>;
   const v = r.outcome === "scam"
     ? { icon: "shield", look: "bad", title: "This looks like a scam", text: "Don't reply, tap links or call back. If you already paid or shared something, call the cybercrime helpline on 1930 now. The message was not saved." }
     : r.outcome === "not_a_claim"
@@ -109,8 +111,8 @@ function Result({ r, onClose, open, onSaved, byHand }: { r: Outcome; onClose: ()
       : r.outcome === "money_back"
         ? { icon: "check", look: "good", title: m ? `Is this your ${m.amount} back?` : "Money came back to you", text: m ? "It matches one of your open cases. Check your account before you confirm." : "None of your open cases has this amount, so there is nothing to update." }
         : r.outcome === "needs_info"
-          ? { icon: "info", look: "calm", title: "Added. One question first", text: "Your answer sets the right deadline." }
-          : { icon: "check", look: "good", title: r.duplicate ? "You already have this one" : `${r.case?.amount} added`, text: r.case?.days_late ? "It's already late, so your complaint is ready." : r.case?.due ? `It should be back by ${day(r.case.due)}.` : "Open it to see your next step." };
+          ? { icon: "info", look: "calm", title: "One question first", text: "Your answer sets the right deadline." }
+          : { icon: "check", look: "good", title: r.duplicate ? "You already have this one" : `${r.case?.amount} to get back`, text: r.case?.days_late ? "It's already late, so your complaint is ready." : r.case?.due ? `It should be back by ${day(r.case.due)}.` : "Open it to see your next step." };
   return (
     <Sheet title="Result" onClose={onClose}>
       <div className={`result ${v.look}`}>
@@ -122,7 +124,11 @@ function Result({ r, onClose, open, onSaved, byHand }: { r: Outcome; onClose: ()
         {error && <p className="error" role="alert">{error}</p>}
       </div>
       {r.case && <Receipt c={r.case} />}
-      {r.case && <button type="button" className="main wide" onClick={() => open(r.case!.id)}>{r.outcome === "needs_info" ? "Answer the question" : "Open case"}</button>}
+      {r.case && (r.duplicate ? <button type="button" className="main wide" onClick={() => open(r.case!.id)}>Open case</button> : <>
+        <p className="ask">{r.outcome === "needs_info" ? "Is the rest right?" : "Did I read this right?"}</p>
+        <button type="button" className="main wide" onClick={() => open(r.case!.id)}>{r.outcome === "needs_info" ? "Yes, answer the question" : "Yes, track it"}</button>
+        <div className="pick"><button type="button" onClick={() => setFixing(true)}>Fix details</button>
+          <button type="button" onClick={async () => { try { await api.remove(r.case!.id); await onSaved(); onClose(); } catch (e) { setError((e as Error).message); } }}>Not owed to me</button></div></>)}
       {m && <button type="button" className="main wide" onClick={async () => {
         try { await api.mark(m.id, "refunded", r.arrived_on ?? undefined); await onSaved(); open(m.id); } catch (e) { setError((e as Error).message); }
       }}>Yes, it arrived</button>}

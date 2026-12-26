@@ -1,10 +1,19 @@
 # Haq (हक़)
 
-An AI agent that catches money you are owed and forgot to chase.
+An agent that catches money you are owed and forgot to chase: failed UPI payments and late shopping refunds in India.
 
-A UPI payment fails after your account is debited. A shop says "refund in 5-7 days" and goes quiet. Paste the message or upload the document, and Haq works out who owes you, finds the official rule, watches the deadline and prepares the complaint. You check it and send it.
+Show it a message or a document. It works out who owes you, finds the official rule, watches the deadline and prepares the complaint. You confirm the facts and send it yourself.
 
 ![Haq on a phone: home, a late payment, and insights](docs/images/app.png)
+
+**What to look at**
+
+- **An agent that can't skip its checks.** A planner chooses each step and a guard refuses any that isn't allowed yet: [`haq/agent.py`](haq/agent.py)
+- **No invented facts.** Amounts, dates and names that aren't in the message are dropped: [`haq/grounding.py`](haq/grounding.py)
+- **Accuracy measured on unseen messages, failures included.** Three rounds showed that pattern rules stop improving at 70-78%: [results](#accuracy)
+- **Built for mistakes.** The reader is wrong about 3 times in 10, so you confirm or fix every case before relying on it.
+
+> **Where the AI is:** the agent can read with a language model through Ollama, or with a built-in reader made of pattern rules. The built-in reader is the default, and every score below is for it. No language model has been scored yet.
 
 ## How it works
 
@@ -31,7 +40,7 @@ Upload a PDF, scan, photo, screenshot, email, Word or text file (`haq/documents.
 
 ## Insights
 
-The Insights screen shows how much came back, month by month, who keeps you waiting, what compensation may be unclaimed, and what the agent did with each message. It is worked out from your cases each time you open it (`haq/insights.py`). New visitors can load made-up history, which goes through the real agent and is labelled as sample data.
+The Insights screen shows how much came back, month by month, who keeps you waiting, what compensation may be unclaimed, and what the agent did with each message. It is worked out from your cases each time you open it (`haq/insights.py`). The demo fills it with made-up history, which goes through the real agent and is labelled as demo data.
 
 ![Insights screen](docs/images/insights.png)
 
@@ -56,7 +65,11 @@ Scored once on 50 held-out messages, written after the last change to the reader
 | 2 | 35 of 45 (78%) |
 | 3 | 35 of 50 (70%) |
 
-On the round 3 messages, the round 2 reader scores 34 and the current one 35. Tuning patterns fixes the messages you have seen and barely moves the ones you have not. That is the case for a language model reader, which is supported but not yet scored: `python -m evals.run --model <name>`.
+On the round 3 messages, the round 2 reader scores 34 and the current one 35. Tuning patterns fixes the messages you have seen and barely moves the ones you have not. That is the case for a language model reader, which is supported but not yet scored. With Ollama running, this scores one and shows it next to the built-in reader in the app:
+
+```bash
+python -m evals.run --model qwen3:8b --save
+```
 
 All messages are synthetic and written by the same author as the reader, and the sets are small.
 

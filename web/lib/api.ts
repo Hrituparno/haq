@@ -23,7 +23,7 @@ export type Insights = {
   agent: { messages: number; outcomes: { key: string; name: string; count: number }[]; dropped: number; blocked: number; millis: number | null; readers: string[] };
 };
 type Checks = Record<string, { hit: number; of: number }>;
-export type Accuracy = { reader: string; dev: { messages: number; checks: Checks }; heldout: { messages: number; checks: Checks } };
+export type Accuracy = { readers: { reader: string; heldout: { messages: number; checks: Checks } }[] };
 
 let memoryKey = "";
 function key(): string {
@@ -58,9 +58,10 @@ const json = <T,>(path: string, method?: string, body?: unknown) => call(path, m
 
 export const api = {
   book: () => json<Book>("/cases"),
-  send: (text: string, received_on?: string) => json<Outcome>("/messages", "POST", { text, received_on: received_on || null }),
+  send: (text: string, received_on?: string, example = false) => json<Outcome>("/messages", "POST", { text, received_on: received_on || null, example }),
   document: (file: File) => { const f = new FormData(); f.append("file", file); return json<Doc>("/documents", "POST", f); },
   manual: (body: object) => json<Case>("/cases", "POST", body),
+  correct: (id: string, body: object) => json<Case>(`/cases/${id}`, "PUT", body),
   answer: (id: string, value: string) => json<Case>(`/cases/${id}/answer`, "POST", { value }),
   mark: (id: string, what: string, on?: string) => json<Case>(`/cases/${id}/mark`, "POST", { what, on: on || null }),
   remove: (id: string) => call(`/cases/${id}`, "DELETE"),

@@ -81,3 +81,22 @@ def test_unclear_payee_is_asked_and_answered(web):
     assert (c["status"], c["question"], c["letter"], c["due"]) == ("needs_info", "payee", None, None)
     assert web.post(f"/api/cases/{c['id']}/answer", json={"value": "alien"}).status_code == 422
     assert web.post(f"/api/cases/{c['id']}/answer", json={"value": "shop"}).json()["status"] == "waiting"
+
+
+def test_user_can_correct_a_misread_case(web):
+    c = web.post("/api/messages", json={"text": UPI}).json()["case"]
+    web.post("/api/clock", json={"days": 10})
+    body = {"kind": "upi_merchant", "amount_rupees": 250, "event_date": c["event_date"], "party": "Tea stall", "reference": ""}
+    fixed = web.put(f"/api/cases/{c['id']}", json=body).json()
+    assert (fixed["amount"], fixed["party"], fixed["reference"], fixed["days_late"]) == ("₹250", "Tea stall", None, 5)
+    assert fixed["compensation"] == "₹500" and "Tea stall" in fixed["letter"]["body"]
+    web.post(f"/api/cases/{c['id']}/mark", json={"what": "complained", "on": fixed["due"]})
+    assert web.put(f"/api/cases/{c['id']}", json=body | {"event_date": web.get("/api/cases").json()["today"]}).status_code == 422
+    assert web.put(f"/api/cases/{c['id']}", json=body, headers={"X-Workspace": str(uuid.uuid4())}).status_code == 404
+
+
+def test_correcting_settles_an_open_question(web):
+    text = "INR 750.00 debited from A/c XX1234 by UPI. Transaction declined. Ref 635600001111"
+    c = web.post("/api/messages", json={"text": text}).json()["case"]
+    body = {"kind": "upi_transfer", "amount_rupees": 750, "event_date": c["event_date"]}
+    assert web.put(f"/api/cases/{c['id']}", json=body).json()["status"] == "waiting"

@@ -2,7 +2,9 @@
 
     python -m evals.run                        # built-in reader, both sets
     python -m evals.run --model qwen3:8b       # a local Ollama model, for comparison
-    python -m evals.run --save                 # write results.json (shown in the app)
+    python -m evals.run --model qwen3:8b --save   # add that score to results.json, next to the others
+
+The app and results.json show every saved reader side by side.
 
 dev.jsonl is for tuning. heldout.jsonl is only for scoring: do not change the
 code to fix a held-out miss, add a similar message to dev.jsonl instead.
@@ -10,8 +12,10 @@ code to fix a held-out miss, add a similar message to dev.jsonl instead.
 
 import argparse
 import json
+import time
 from datetime import date
 from pathlib import Path
+from statistics import median
 
 from haq.agent import Agent, State
 from haq.llm import ModelPlanner, ModelReader, Ollama
@@ -24,20 +28,22 @@ CLAIM_LABELS = {k.value for k in CLAIMS}
 
 def predict(agent: Agent, text: str) -> dict:
     s = agent.run(State(text=text, received=RECEIVED, today=RECEIVED))
+    silent = any("did not answer" in t.summary for t in s.trace)
     if s.outcome == "scam":
-        return {"label": "scam"}
+        return {"label": "scam", "silent": silent}
     r = s.reading
     due = None
     if r.kind == "shopping_refund":
         from haq.rules import deadline
         due = deadline(r.kind, r.event_date or RECEIVED, r)
-    return {"label": r.kind.value, "amount": r.amount_paise, "date": None if s.date_assumed else r.event_date, "due": due}
+    return {"label": r.kind.value, "amount": r.amount_paise, "date": None if s.date_assumed else r.event_date, "due": due,
+            "silent": silent}
 
 
 def score(agent: Agent, rows: list[dict]) -> dict:
     hit = dict.fromkeys(("type", "amount", "date", "promise", "scam", "false_claim"), 0)
     of = dict.fromkeys(hit, 0)
-    misses = []
+    misses, took, silent = [], [], 0
 
     def tally(key: str, ok: bool, row: dict, got) -> None:
         of[key] += 1
@@ -46,7 +52,10 @@ def score(agent: Agent, rows: list[dict]) -> dict:
             misses.append({"check": key, "text": row["text"], "got": str(got)})
 
     for row in rows:
+        began = time.perf_counter()
         p, label = predict(agent, row["text"]), row["label"]
+        took.append(time.perf_counter() - began)
+        silent += bool(p.pop("silent"))
         tally("type", p["label"] == label, row, p["label"])
         if label == "scam":
             tally("scam", p["label"] == "scam", row, p["label"])
@@ -60,7 +69,14 @@ def score(agent: Agent, rows: list[dict]) -> dict:
         if label == "shopping_refund":
             due = date.fromisoformat(row["promised_due"]) if row["promised_due"] else None
             tally("promise", p.get("due") == due, row, p.get("due"))
-    return {"messages": len(rows), "checks": {k: {"hit": hit[k], "of": of[k]} for k in hit}, "misses": misses}
+    return {"messages": len(rows), "checks": {k: {"hit": hit[k], "of": of[k]} for k in hit}, "misses": misses,
+            "no_answer": silent, "median_ms": round(median(took) * 1000)}
+
+
+def merge(saved: dict, new: dict) -> dict:
+    """Replace this reader's earlier score and keep everyone else's. The built-in reader stays first."""
+    others = [r for r in saved.get("readers", []) if r["reader"] != new["reader"]]
+    return {"readers": sorted([*others, new], key=lambda r: (r["reader"] != "built-in reader", r["reader"]))}
 
 
 def main() -> None:
@@ -79,12 +95,16 @@ def main() -> None:
         rows = [json.loads(line) for line in (HERE / f"{name}.jsonl").read_text().splitlines()]
         out[name] = res = score(agent, rows)
         print(f"\n{name}: {res['messages']} messages")
+        if res["no_answer"]:
+            print(f"  WARNING: the model did not answer {res['no_answer']} messages, so the built-in reader's result was scored")
         for k, v in res["checks"].items():
             print(f"  {k:12} {v['hit']}/{v['of']}")
         for m in res["misses"]:
             print(f"    {m['check']}: {m['text'][:90]} (got {m['got']})")
-    if args.save:
-        (HERE / "results.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    if args.save and not args.only:
+        path = HERE / "results.json"
+        path.write_text(json.dumps(merge(json.loads(path.read_text()) if path.exists() else {}, out), indent=1,
+                                   ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

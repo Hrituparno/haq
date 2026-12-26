@@ -144,6 +144,19 @@ def rewind(c: Case, today: date) -> bool:
     return True
 
 
+def correct(c: Case, r: Reading, today: date) -> None:
+    """Replace the facts with the user's own. Raises ValueError if they clash with steps already recorded."""
+    assert r.event_date
+    if any(d and d < r.event_date for d in (c.complained_on, c.escalated_on, c.refunded_on, c.compensated_on)):
+        raise ValueError("That date is after a step you already recorded on this case.")
+    c.kind, c.amount_paise, c.event_date = r.kind, r.amount_paise, r.event_date
+    c.party, c.reference, c.date_assumed, c.question = r.party, r.reference, False, None
+    c.promise = {"promised_by": r.promised_by.isoformat()} if r.promised_by else None
+    c.due = rules.deadline(r.kind, r.event_date, r)
+    log(c, today, "You corrected the details.")
+    refresh(c, today)
+
+
 def _check_day(c: Case, on: date, today: date) -> None:
     if on > today:
         raise ValueError("That date is in the future.")

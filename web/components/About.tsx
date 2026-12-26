@@ -10,21 +10,23 @@ export function About({ onWiped }: { onWiped: () => Promise<void> }) {
   const [ask, setAsk] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { api.accuracy().then(setA).catch(() => {}); }, []);
-  const f = a?.heldout.checks.false_claim;
+  const all = a?.readers ?? [];
   return (
     <div className="about">
       <h1>About Haq</h1>
       <section className="block"><h2>How it works</h2>
         <ol className="how">
           <li><b>Checks for scams</b><span>Risky messages stop here and are not saved.</span></li>
-          <li><b>Reads the message</b><span>Any fact that isn&apos;t in the message is dropped.</span></li>
+          <li><b>Reads the message</b><span>Any fact that isn&apos;t in the message is dropped. Then you confirm or fix the rest.</span></li>
           <li><b>Finds the rule</b><span>Deadlines and amounts are calculated in code from official rules, never guessed.</span></li>
           <li><b>Watches the date</b><span>When the money is late, your complaint is ready. You send it.</span></li>
         </ol></section>
-      {a && f && <section className="block"><h2>How often it&apos;s right</h2>
-        <p>Tested on {a.heldout.messages} made-up messages the {a.reader} was never tuned on. It misses some, so check each case.</p>
-        <ul className="bars">{rows.map(([k, name]) => { const v = a.heldout.checks[k]; return <li key={k}><span>{name}</span><b>{v.hit} of {v.of}</b><i><i style={{ width: `${(100 * v.hit) / v.of}%` }} /></i></li>; })}</ul>
-        <p>{f.hit === 0 ? `It raised no false claims on ${f.of} messages where nothing was owed.` : `It raised ${f.hit} false claims on ${f.of} messages where nothing was owed.`}</p>
+      {all.length > 0 && <section className="block"><h2>How often it&apos;s right</h2>
+        <p>Tested on {all[0].heldout.messages} made-up messages Haq was never tuned on. It makes mistakes, so you confirm every case.</p>
+        {all.map((x) => { const no = x.heldout.checks.false_claim; return <div key={x.reader}>
+          {all.length > 1 && <h3>{x.reader === "built-in reader" ? "Built-in reader" : x.reader}</h3>}
+          <ul className="bars">{rows.map(([k, name]) => { const v = x.heldout.checks[k]; return <li key={k}><span>{name}</span><b>{v.hit} of {v.of}</b><i><i style={{ width: `${(100 * v.hit) / v.of}%` }} /></i></li>; })}</ul>
+          <p>{no.hit === 0 ? "It raised no false claims" : `It raised ${no.hit} false claim${no.hit === 1 ? "" : "s"}`} on {no.of} messages where nothing was owed.</p></div>; })}
       </section>}
       <section className="block"><h2>Your data</h2>
         <p>Your cases are tied to this browser. They are deleted after 30 days without a visit.</p>
