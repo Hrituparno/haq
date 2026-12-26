@@ -15,6 +15,7 @@ function examples(today: string) {
     ["Failed transfer", `Rs.2,000.00 debited from A/c XX1234 on ${back(5)} to Rahul Sharma via UPI. Txn failed. UPI Ref 635212345678. Avl Bal Rs.14,250.10`],
     ["Late refund", `Myntra: Your return is complete. Refund of Rs 1,499 for order 1122334455 initiated on ${back(12)}. It will reach you in 5-7 business days.`],
     ["Friend's payment", `My friend's UPI payment of Rs 3,000 to Sana failed and money was debited on ${back(4)}.`],
+    ["हिंदी में", `मैंने ${back(4)} को राहुल को ₹2,000 यूपीआई से भेजे, पैसे कट गए पर उसे नहीं मिले`],
     ["Unclear payment", `INR 750.00 debited from A/c XX1234 on ${back(1)} by UPI. Transaction declined. Ref 635600001111`],
     ["Scam", "Dear user, your refund of Rs 4,999 is approved. Click http://refund-help.xyz/claim and enter your UPI PIN to receive it."],
   ];
@@ -88,7 +89,7 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
         {doc && <DocNote doc={doc} />}
         <label className="sr" htmlFor="message">SMS, email, or what happened in your words</label>
         <textarea id="message" className="big" rows={doc ? 8 : 6} maxLength={4000} value={text} onChange={(e) => { setText(e.target.value); draft = e.target.value; }} autoFocus={!doc}
-          placeholder="Paste the bank SMS or the shop's email. Or just tell me: I sent Rahul ₹2,000 and it never arrived." />
+          placeholder="Paste the bank SMS or the shop's email. Or just tell me, in English or Hindi: I sent Rahul ₹2,000 and it never arrived." />
         <label className="when">Received on <input type="date" value={received} max={today} onChange={(e) => setReceived(e.target.value || today)} /></label>
         <div className="tools">
           <button className="main" disabled={text.trim().length < 5}>Check it</button>

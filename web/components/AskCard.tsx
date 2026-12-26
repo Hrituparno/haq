@@ -5,6 +5,7 @@ import { stillOwed, title } from "@/lib/cases";
 
 type Choice = [label: string, value: string];
 const simple: Partial<Record<Ask, { q: string; why: string; choices: Choice[] }>> = {
+  trouble: { q: "What went wrong?", why: "I can see money moved, but not what happened next.", choices: [["It failed, but I was charged", "failed"], ["A refund hasn't come", "refund"], ["Nothing's wrong", "fine"]] },
   debited: { q: "Did money leave your account?", why: "The message says the payment failed, but not whether you were charged.", choices: [["Yes", "yes"], ["No", "no"], ["Not sure", "unsure"]] },
   whose: { q: "Whose account was it?", why: "Only the person who was charged can complain to the bank.", choices: [["Mine", "mine"], ["Someone else's", "theirs"]] },
   store_credit: { q: "Did you agree to store credit?", why: "The shop gave this refund as credit, not money.", choices: [["Yes, that's fine", "yes"], ["No, I want money", "no"]] },

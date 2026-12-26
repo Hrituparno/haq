@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
-from . import edges, rules
+from . import edges, hindi, reader, rules
 from .grounding import ground
 from .models import CLAIMS, Kind, Reading, Step, nice_date, rupees
 from .reader import BuiltInReader
@@ -30,6 +30,7 @@ class State:
     text: str
     received: date
     today: date
+    original: str | None = None  # the user's own words, when the reader needed another form of them
     find_match: Callable[[Reading], str | None] = lambda _: None
     safety: Safety | None = None
     reading: Reading | None = None
@@ -119,6 +120,10 @@ class Agent:
         return ["open_case"]
 
     def run(self, s: State) -> State:
+        if (neat := reader.tidy(s.text)) != s.text:
+            s.original, s.text = s.original or s.text, neat
+        if hindi.is_hindi(s.text):
+            s.original, s.text = s.original or s.text, hindi.to_english(s.text)
         for _ in range(MAX_STEPS):
             options = self.allowed(s)
             if not options:
@@ -164,7 +169,7 @@ class Agent:
         s.topic = s.ask = None
         s.reading, ended = edges.apply(s.text, s.reading, s.answers, s.received)
         s.reason = "store_credit" if s.answers.store_credit == "no" else "rejected" if s.answers.rejected == "yes" else None
-        s.topic = ended or edges.topic(s.text, s.reading.kind)
+        s.topic = ended or edges.topic(s.text, s.reading.kind, s.original)
         if s.topic != ended and any(v is not None for v in s.answers.model_dump().values()):
             s.topic = s.topic if s.topic in ("unauthorised", "wrong_id") else None  # the answer already settled it
         if not s.topic:

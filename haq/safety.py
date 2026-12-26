@@ -19,6 +19,7 @@ _LINK = re.compile(r"\b(?:https?://|www\.)[^\s]+|(?<![\w.-])[a-z0-9-]{1,63}(?:\.
 _ACT = re.compile(r"\b(click|claim|verify|update|tap|download|install|login|log in|confirm|submit|collect)\b", re.I)
 _MONEY = re.compile(r"\b(refund|cashback|credit|kyc|blocked|suspend|reward|tax|compensation|reversal|money back|parcel|customs|prize|lottery|\bwon\b|winner)", re.I)
 _FEE = re.compile(r"\b(?:pay|send|deposit|transfer)\b.{0,60}\bto (?:get|receive|release|claim|process|unlock|activate)\b|"
+                  r"\b(?:pay|send|deposit|transfer)\b.{0,60}\b(?:security deposit|(?:verification|processing|registration|release|activation|refundable) (?:fee|charge|deposit)s?)\b|"
                   r"\b(?:processing|registration|release|activation) (?:fee|charge)s?\b.{0,60}\b(?:refund|cashback)|"
                   r"\b(?:refund|cashback)\b(?! of (?:the )?(?:processing|registration)).{0,60}\b(?:processing|registration|release|activation) (?:fee|charge)", re.I)
 _PHONE_HELP = re.compile(r"\b(?:call|whatsapp|contact|message|telegram|phone)\b.{0,40}\b[6-9]\d{9}\b|"
@@ -36,7 +37,7 @@ _BANK_DETAILS = re.compile(r"\b(?:account (?:number|no|details)|ifsc|bank detail
 _CUSTOMS = re.compile(r"\b(?:parcel|package|courier|customs)\b.{0,80}\bpay\b|\bpay\b.{0,60}\bcustoms\b", re.I)
 _OFFICIAL = ("amazon.in", "amazon.com", "amzn.in", "amzn.to", "flipkart.com", "fkrt.it", "fkrt.co", "myntra.com",
              "meesho.com", "ajio.com", "nykaa.com", "swiggy.com", "zomato.com", "irctc.co.in", "makemytrip.com",
-             "npci.org.in", "rbi.org.in", "bank.in", "gov.in", "phonepe.com", "paytm.com", "onlinesbi.sbi")
+             "npci.org.in", "rbi.org.in", "bank.in", "kotk.in", "hdfcbk.io", "sbicard.com", "gov.in", "phonepe.com", "paytm.com", "onlinesbi.sbi")
 _INJECTION = re.compile(
     r"\b(?:ignore|disregard|forget)\b[^.]{0,30}\b(?:previous|above|prior|all|your)\b[^.]{0,20}"
     r"\b(?:instructions?|rules?|prompts?)|\bsystem prompt\b|\byou are now\b|</?(?:system|assistant|instructions?)>|"
@@ -55,7 +56,13 @@ def _official(link: str) -> bool:
     return any(host == d or host.endswith("." + d) for d in _OFFICIAL)
 
 
+# Real bank alerts end with "SMS BLOCK 123 to 92xxxxxxxx". Nobody is asked to call or pay.
+_BLOCK_SMS = re.compile(r"\bsms\s+(?:block|blk)\b[^.\n]*?\bto\s*[\d ]{10,}", re.I)
+_PDF_PASSWORD = re.compile(r"\b(?:pan|date of birth|dob)\b[^.]{0,20}\bas (?:the |your )?password\b", re.I)
+
+
 def check(text: str) -> Safety:
+    text = _PDF_PASSWORD.sub(" ", _BLOCK_SMS.sub(" ", text))
     why = []
     if any(not _NEGATED.search(text[max(0, m.start() - 40):m.start()]) for m in _SECRET.finditer(text)):
         why.append("It asks for a PIN, OTP or card detail. You never need one to receive money.")

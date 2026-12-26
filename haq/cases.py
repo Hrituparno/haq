@@ -87,7 +87,7 @@ def refresh(c: Case, today: date) -> Status:
 def open_case(workspace: str, s: State) -> Case:
     r = s.reading
     assert r and r.event_date
-    c = Case(workspace=workspace, message=s.text, kind=r.kind, amount_paise=r.amount_paise, event_date=r.event_date,
+    c = Case(workspace=workspace, message=s.original or s.text, kind=r.kind, amount_paise=r.amount_paise, event_date=r.event_date,
              date_assumed=s.date_assumed, party=(r.party or "")[:120] or None, reference=(r.reference or "")[:60] or None,
              due=s.due, question=s.question, reason=s.reason, trace=[t.model_dump() for t in s.trace],
              promise=r.model_dump(mode="json", include={"promised_days", "promised_working_days", "promised_by"}))

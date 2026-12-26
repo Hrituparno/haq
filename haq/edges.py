@@ -23,6 +23,7 @@ class Answers(BaseModel):
     paid_on: date | None = None
     twice: str | None = Field(None, max_length=60)
     which: list[int] | None = Field(None, max_length=10)
+    trouble: str | None = Field(None, pattern="^(failed|refund|fine)$")
     same: str | None = Field(None, pattern="^(yes|no)$")
 
 
@@ -54,7 +55,7 @@ _TWICE = re.compile(r"\btwice\b|\btwo times\b|\b2 times\b|\bdouble (?:payment|de
 _FASTAG = re.compile(r"\bfast?\s?tag\b", re.I)
 _COMPLAINT = re.compile(r"\b(?:wrong(?:ly)?|extra|twice|two times|double|failed|did\s?n'?t|not|without|but|even though|still|despite)\b", re.I)
 _AUTOPAY = re.compile(r"\bauto\s?-?pay\b|\bauto\s?-?debit\b|\b(?:e-?)?mandate\b|\bstanding instruction\b|\bsubscription\b", re.I)
-_CANCELLED = re.compile(r"\bcancel(?:led|ed|ling)?\b|\bstopped\b|\brevoked\b|\bunsubscribed\b", re.I)
+_CANCELLED = re.compile(r"\b(?<!be )cancell?ed\b|\bstopped\b|\brevoked\b|\bunsubscribed\b", re.I)
 _BOTH = re.compile(r"\b(?:both|all (?:of them|three|four)|each)\b", re.I)
 _ONLY_PART = re.compile(r"\bonly\b[^.]{0,25}\d|\d[\d,.]*\s+only\b", re.I)
 _OUT_OF = re.compile(r"\b(?:out of|of my|instead of|of the|but)\b[^.]{0,30}\d", re.I)
@@ -76,7 +77,14 @@ _BANK_SMS = re.compile(r"\b(?:debited|deducted)\b", re.I)
 _ENDS_WELL = re.compile(r"(?:[.!?)\d]|\bfailed|\bupi|\bbank)\s*$", re.I)
 _DOTS = re.compile(r"(?:\.\.\.|…|read more|\bsee more)\s*$", re.I)
 
+# Broad on purpose: it only leads to a question, never to a claim
+_WORRY = re.compile(
+    r"\b(?:stuck|missing|issue|problem|error|never|nothing|where is|still|waiting|unknown|complain\w*|lost|vanished|disappeared|wrong|why|"
+    r"not|cannot|nahi+n?|failed?|help|incomplete|unsuccessful|dispute)\b|n['’]t\b|\?", re.I)
+_NOT_ABOUT_THIS = re.compile(r"[^.!?\n]*(?:\bnot you\b|\bnot done by\b|\bif not\b|\bnever share\b|\bdo not (?:share|disclose|reply)\b|\bin case\b)[^.!?\n]*[.!?]?", re.I)
+
 QUESTIONS = {
+    "trouble": "I'm not sure what went wrong here.",
     "debited": "The message says it failed, but not whether money left your account.",
     "whose": "This may be someone else's payment.",
     "store_credit": "The refund came as store credit, not money.",
@@ -93,6 +101,14 @@ def foreign_script(text: str) -> bool:
     return len(letters) > 8 and sum(ord(ch) > 0x2FF for ch in letters) / len(letters) > 0.3
 
 
+def unsure(text: str) -> bool:
+    """Money moved and the person sounds worried, but no rule fits. Better to ask than to say nothing is owed."""
+    rest = _NOT_ABOUT_THIS.sub(" ", reader.body(text))
+    moved = reader.DEBITED.search(rest) or re.search(r"\brefund", rest, re.I)
+    return bool(moved and reader.amounts(rest) and _WORRY.search(rest) and not reader.no_loss(rest)
+                and not re.search(r"\bsuccess\w*\b", re.sub(r"unsuccess\w*|not success\w*", "", rest, flags=re.I), re.I))
+
+
 def cut_off(text: str) -> bool:
     t = text.strip()
     if _DOTS.search(t):
@@ -101,10 +117,10 @@ def cut_off(text: str) -> bool:
                 and re.search(r"\bto\s+[A-Z][\w ]{0,30}$", t) and not _ENDS_WELL.search(t) and "ref" not in t.lower())
 
 
-def topic(text: str, kind: Kind) -> str | None:
+def topic(text: str, kind: Kind, original: str | None = None) -> str | None:
     """The kind of trouble this is, when it is one Haq explains but does not track."""
     own_words = not _BANK_FOOTER.search(text)
-    lost = bool(re.search(rf"\b{_CUT}\b|\bdebit\b|\bkat\s?ga|\bpaid\b", text, re.I))
+    lost = bool(re.search(rf"\b{_CUT}\b|\bdebit\b(?!\s*card)|\bkat\s?ga|\bpaid\b", text, re.I))
     failed = bool(reader.FAILED.search(text))
     if own_words and _UNAUTHORISED.search(text):
         return "unauthorised"
@@ -133,7 +149,7 @@ def topic(text: str, kind: Kind) -> str | None:
         return "other_bank"
     if _LOCAL_SHOP.search(text) and _KEEPING.search(text) and not _LANDLORD.search(text):
         return "local_shop"
-    if foreign_script(text):
+    if foreign_script(reader.tidy(original or text)) and not reader.no_loss(text):
         return "language"
     if cut_off(text):
         return "cut_off"
@@ -157,6 +173,8 @@ def question(text: str, r: Reading, a: Answers, received: date, assume_date: boo
         return "rejected"
     if a.debited is None and r.kind is Kind.NOT_A_CLAIM and reader.failed_without_debit(text):
         return "debited"
+    if a.trouble is None and r.kind is Kind.NOT_A_CLAIM and unsure(text):
+        return "trouble"
     if a.paid_on is None and not assume_date and r.event_date is None and (
             failed_payment or r.kind is Kind.SHOPPING_REFUND) and (failed_payment or reader.unusable_date(text, received)):
         return "paid_on"
@@ -173,11 +191,15 @@ def apply(text: str, r: Reading, a: Answers, received: date) -> tuple[Reading, s
         return r, "store_credit_ok"
     if a.rejected == "no":
         return r, "left_alone"
-    if a.debited == "yes" and r.kind is Kind.NOT_A_CLAIM:
+    if a.trouble == "fine":
+        return r, "left_alone"
+    if (a.debited == "yes" or a.trouble == "failed") and r.kind is Kind.NOT_A_CLAIM:
         r = reader.read(text, received, reader.payment_kind(text))
     if a.twice:
         r = reader.read(text, received, reader.payment_kind(text))
         r.reference = a.twice
+    if a.trouble == "refund":
+        r = reader.read(text, received, Kind.SHOPPING_REFUND)
     if a.store_credit == "no" or a.rejected == "yes":
         r = reader.read(text, received, Kind.SHOPPING_REFUND)
         r.promised_days = r.promised_by = None
@@ -268,8 +290,8 @@ def advice(name: str, text: str, r: Reading | None) -> Advice:
                 source="National Consumer Helpline", url="https://consumerhelpline.gov.in/")
         case "language":
             return Advice(title="I can't read this language yet", form=True, steps=[
-                "I read English and some Hindi written in English letters.",
-                "I could not check this message for scams either. Don't share a PIN or OTP, or tap any link in it.",
+                "I read English and everyday Hindi. This message may be in another language, or use words I don't know.",
+                "I may have missed signs of a scam too. Don't share a PIN or OTP, or tap any link in it.",
                 "If money left your account, enter the details yourself."])
         case "cut_off":
             return Advice(title="This message looks cut off", form=True, steps=[

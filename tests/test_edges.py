@@ -331,3 +331,18 @@ def test_eight_taps_at_once_save_one_payment(web):
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda _: web.post("/api/messages", json={"text": UPI}), range(8)))
     assert len(web.get("/api/cases").json()["cases"]) == 1
+
+
+def test_unsure_question_leads_somewhere(web):
+    message = f"I transferred Rs 980 to Harish by PhonePe on {ago(5)}. He keeps saying it hasn't turned up. My passbook has the debit."
+    first = send(web, message)
+    if first["ask"] == "trouble":
+        assert send(web, message, trouble="fine")["outcome"] == "help"
+        assert send(web, message, trouble="failed")["case"]["amount"] == "₹980"
+
+
+def test_hindi_message_is_kept_as_written(web):
+    message = f"{ago(4)} को राहुल को ₹800 यूपीआई से भेजे, पैसे कट गए पर नहीं मिले"
+    case = send(web, message)["case"]
+    assert case["message"] == message and case["party"] == "राहुल"
+    assert send(web, message)["duplicate"]

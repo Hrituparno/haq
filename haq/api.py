@@ -19,7 +19,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import cases, documents, edges, guard, insights, reader, reports, rules, sample
+from . import cases, documents, edges, guard, hindi, insights, reader, reports, rules, sample
 from .agent import Agent, State
 from .db import Case, Report, Run, Workspace, _now, delete_unused, make_sessions, wipe
 from .letters import letter
@@ -213,7 +213,7 @@ def already_have(mine, s: State) -> tuple[Case | None, bool]:
     """The case for this same payment, and whether that is certain or worth asking about."""
     r = s.reading
     assert r
-    if same := mine.filter_by(message=s.text).first():
+    if same := mine.filter_by(message=s.original or s.text).first():
         return same, True
     if r.reference and (same := mine.filter_by(reference=r.reference, amount_paise=r.amount_paise).first()):
         return same, True
@@ -241,7 +241,7 @@ def add_message(body: MessageIn, db: Db, w: Mine) -> dict:
 
 
 def add_several(body: MessageIn, db: Session, w: Workspace, received: date, today: date) -> dict:
-    parts = edges.split(body.text, received)
+    parts = edges.split(hindi.to_english(body.text), received)
     picked = [parts[i] for i in sorted(set(body.answers.which or [])) if 0 <= i < len(parts)]
     if not picked:
         raise HTTPException(422, "Pick at least one payment.")
@@ -275,13 +275,13 @@ def check_message(text: str, answers: edges.Answers, example: bool, db: Session,
            "arrived_on": s.reading.event_date if s.reading and s.outcome == "money_back" else None, "cases": [],
            "arrived": rupees(s.reading.amount_paise) if s.reading and s.reading.amount_paise else None,
            "arrived_paise": s.reading.amount_paise if s.reading else None,
-           "advice": edges.advice(s.topic, text, s.reading) if s.outcome == "help" and s.topic else None,
+           "advice": edges.advice(s.topic, s.text, s.reading) if s.outcome == "help" and s.topic else None,
            "ask": s.question if s.outcome == "ask" else None, "options": []}
     if s.outcome == "ask":
         if s.question == "which":
-            out["options"] = edges.options(text, received)
+            out["options"] = edges.options(s.text, received)
         if s.question == "twice":
-            out["options"] = reader.references(text)
+            out["options"] = reader.references(s.text)
         if s.question == "same" and same:
             out["match"] = view(same, today)
     elif found[0]:

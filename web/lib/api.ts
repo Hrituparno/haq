@@ -13,7 +13,7 @@ export type Case = {
   message: string; trace: Step[]; events: { on: string; text: string }[];
 };
 export type Book = { today: string; days_ahead: number; cases: Case[] };
-export type Ask = "debited" | "whose" | "store_credit" | "rejected" | "paid_on" | "twice" | "which" | "same";
+export type Ask = "trouble" | "debited" | "whose" | "store_credit" | "rejected" | "paid_on" | "twice" | "which" | "same";
 export type Answers = Partial<Record<Exclude<Ask, "which">, string>> & { which?: number[] };
 export type Advice = { title: string; steps: string[]; urgent: boolean; form: boolean; forward: string | null; source: string | null; url: string | null };
 export type Option = { amount: string; party: string | null; date: string | null };

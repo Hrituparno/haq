@@ -1,50 +1,60 @@
-{"text": "Bank of Baroda: Rs.1,750.00 debited A/c ..4410 on 22-12-2026 by UPI to PRAKASH JHA. Transaction status: FAILURE. Ref 635611220099", "label": "upi_transfer", "amount_rupees": 1750, "event_date": "2026-12-22", "promised_due": null}
-{"text": "Federal Bank: your UPI transfer of INR 8,000 to Sneha Kulkarni on 17 Dec 2026 is not complete. Account debited.", "label": "upi_transfer", "amount_rupees": 8000, "event_date": "2026-12-17", "promised_due": null}
-{"text": "Two days ago I sent rent, 14500 rupees, to my landlord on PhonePe. The app shows processing even now and my bank shows it as debited.", "label": "upi_transfer", "amount_rupees": 14500, "event_date": null, "promised_due": null}
-{"text": "mene apni behen ko 2200 rs upi kiya 19 dec ko, paise kat gaye magar uske account me nahi pahunche", "label": "upi_transfer", "amount_rupees": 2200, "event_date": "2026-12-19", "promised_due": null}
-{"text": "Dear Customer, Rs 610.00 sent to Vikram Singh via UPI on 21/12/26 could not be credited to the beneficiary. Your account was debited. RRN 635510102020", "label": "upi_transfer", "amount_rupees": 610, "event_date": "2026-12-21", "promised_due": null}
-{"text": "gpay to Farhan failed yesterday but 350 rupees left my account", "label": "upi_transfer", "amount_rupees": 350, "event_date": "2026-12-22", "promised_due": null}
-{"text": "My uncle in Nagpur says the Rs 5,000 I transferred on 20 Dec by UPI is not showing in his bank. It was cut from mine.", "label": "upi_transfer", "amount_rupees": 5000, "event_date": "2026-12-20", "promised_due": null}
-{"text": "IDFC: UPI payment Rs 95.50 to Divya R declined on 23-12-26, amount debited. Reversal in progress.", "label": "upi_transfer", "amount_rupees": 95.5, "event_date": "2026-12-23", "promised_due": null}
-{"text": "Payment of Rs 1,120 to Barbeque Nation restaurant failed on 21 Dec 2026, though money was debited through UPI.", "label": "upi_merchant", "amount_rupees": 1120, "event_date": "2026-12-21", "promised_due": null}
-{"text": "Metro card recharge: Rs 200 debited by UPI on 22 Dec but recharge unsuccessful.", "label": "upi_merchant", "amount_rupees": 200, "event_date": "2026-12-22", "promised_due": null}
-{"text": "I paid for groceries at Star Bazaar by GPay on 18/12/2026, 2,340 rs went from my account but the cashier's machine showed failed", "label": "upi_merchant", "amount_rupees": 2340, "event_date": "2026-12-18", "promised_due": null}
-{"text": "Zomato order could not be placed. Rs 415 has been debited via UPI on 20-12-26 and will be refunded if captured.", "label": "upi_merchant", "amount_rupees": 415, "event_date": "2026-12-20", "promised_due": null}
-{"text": "chai wale ko 40 rupaye bheje the aaj phonepe se, paise kat gaye par uske paas nahi aaye", "label": "upi_merchant", "amount_rupees": 40, "event_date": "2026-12-23", "promised_due": null}
-{"text": "Your UPI payment to Indian Oil petrol pump for INR 1,500 timed out. Bank account debited on 19-12-26.", "label": "upi_merchant", "amount_rupees": 1500, "event_date": "2026-12-19", "promised_due": null}
-{"text": "College fee portal: transaction of Rs 24,000 failed. UPI amount was deducted on 15 December 2026. Txn id 99120045678", "label": "upi_merchant", "amount_rupees": 24000, "event_date": "2026-12-15", "promised_due": null}
-{"text": "Gas cylinder booking payment 903 rs stuck since 21 dec, UPI debited, HP Gas has no record", "label": "upi_merchant", "amount_rupees": 903, "event_date": "2026-12-21", "promised_due": null}
-{"text": "YES Bank: Rs 660 debited on 22-12-26 for UPI txn 635600998877 which has failed.", "label": "upi_unknown", "amount_rupees": 660, "event_date": "2026-12-22", "promised_due": null}
-{"text": "UPI payment failed and Rs 1,234 deducted on 23/12/26. Help", "label": "upi_unknown", "amount_rupees": 1234, "event_date": "2026-12-23", "promised_due": null}
-{"text": "paytm upi transaction pending, 480 rupees debited 22 Dec", "label": "upi_unknown", "amount_rupees": 480, "event_date": "2026-12-22", "promised_due": null}
-{"text": "Decathlon: we have received your returned item. Your refund of Rs 1,799 will be processed in 7-10 working days.", "label": "shopping_refund", "amount_rupees": 1799, "event_date": null, "promised_due": "2027-01-06"}
-{"text": "Uber Eats credit: your cancelled order's Rs 380 will be refunded to your card by 29 Dec 2026.", "label": "shopping_refund", "amount_rupees": 380, "event_date": null, "promised_due": "2026-12-29"}
-{"text": "Pepperfry has cancelled order PF-33445566 on 14 Dec 2026. Money will be returned in 10 days. Amount: Rs 12,499", "label": "shopping_refund", "amount_rupees": 12499, "event_date": "2026-12-14", "promised_due": "2026-12-24"}
-{"text": "goibibo hotel booking cancelled, they said refund of 3,150 rupees would take 5 days", "label": "shopping_refund", "amount_rupees": 3150, "event_date": null, "promised_due": "2026-12-28"}
-{"text": "Blinkit: Rs 87 for the damaged item is being refunded. Please allow 3 to 5 business days.", "label": "shopping_refund", "amount_rupees": 87, "event_date": null, "promised_due": "2026-12-30"}
-{"text": "Boat headphones return accepted. INR 1,299 refund initiated on 20/12/2026, expected by 27/12/2026.", "label": "shopping_refund", "amount_rupees": 1299, "event_date": "2026-12-20", "promised_due": "2026-12-27"}
-{"text": "The tuition app agreed to refund my subscription, 4,999 rs, within 15 days", "label": "shopping_refund", "amount_rupees": 4999, "event_date": null, "promised_due": "2027-01-07"}
-{"text": "Amazon.in: Return received for order 171-5566778-1234567. We'll refund Rs 2,050 soon.", "label": "shopping_refund", "amount_rupees": 2050, "event_date": null, "promised_due": null}
-{"text": "ticket cancel kiya, irctc bola 1,020 rs refund 4 din me milega", "label": "shopping_refund", "amount_rupees": 1020, "event_date": null, "promised_due": "2026-12-27"}
-{"text": "Myntra: your refund of Rs 640 is delayed. New expected date is 31 Dec 2026.", "label": "shopping_refund", "amount_rupees": 640, "event_date": null, "promised_due": "2026-12-31"}
-{"text": "Bank of Baroda: Rs.1,750.00 credited to A/c ..4410 on 23-12-2026. UPI/REV/635611220099", "label": "money_back", "amount_rupees": 1750, "event_date": "2026-12-23", "promised_due": null}
-{"text": "Decathlon refund of Rs 1,799 was credited to your bank account on 22 Dec 2026", "label": "money_back", "amount_rupees": 1799, "event_date": "2026-12-22", "promised_due": null}
-{"text": "The failed payment has been reversed. Rs 660 is back in your account.", "label": "money_back", "amount_rupees": 660, "event_date": null, "promised_due": null}
-{"text": "ICICI: Refund of INR 380.00 from UBER received in Acct XX201 on 21-Dec-26", "label": "money_back", "amount_rupees": 380, "event_date": "2026-12-21", "promised_due": null}
-{"text": "Rs 320 paid to Cafe Goodluck via UPI on 22-12-26. Ref 635600554433. Thank you for banking with us.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Hi! Your salary slip for December is ready to download.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Transaction declined due to wrong UPI PIN. Your account has not been debited.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Autopay of Rs 649 for Spotify was successful on 20-12-26.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Your SIP of Rs 2,000 failed because of insufficient balance.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Buy now, return within 30 days for a full refund. Prices start at Rs 499!", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Mummy: beta aate waqt doodh le aana", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Your cheque of Rs 15,000 has been cleared and debited.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Dinesh requested Rs 250 from you on Google Pay. Pay or decline in the app.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Reminder: do not share your PIN. SBI will never call you about a refund.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Table for 4 confirmed at 8pm. A deposit of Rs 500 will be adjusted in your bill.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Refund department: your Rs 6,700 is blocked. Message us on WhatsApp 9123456780 with your card number.", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Your UPI refund could not be processed. Re-enter your UPI PIN at upi-support-help.site", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Dear customer you have won a cashback of Rs 2,000. Scan the QR code to receive it in your bank.", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Amazon: order refund failed. Install TeamViewer so our executive can fix it for you.", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "Aapka refund Rs 3,400 pending hai. OTP bhejiye taaki hum turant process kar sakein.", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
-{"text": "To unblock your refund, first transfer Rs 199 as a security deposit. It will be returned with the refund.", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Punjab National Bank: Ac XX7788 debited INR 1,300.00 on 20-12-26 UPI/P2P/LEELA BISHT. Txn declined at beneficiary bank. RRN 638000000101", "label": "upi_transfer", "amount_rupees": 1300, "event_date": "2026-12-20", "promised_due": null}
+{"text": "sent my sister 6000 on 21 dec through bhim, her bank has nothing and mine is short by 6000", "label": "upi_transfer", "amount_rupees": 6000, "event_date": "2026-12-21", "promised_due": null}
+{"text": "Yes Bank: Payment to Gaurav Seth of Rs 2,750 on 19/12/2026 via UPI timed out. A/c debited.", "label": "upi_transfer", "amount_rupees": 2750, "event_date": "2026-12-19", "promised_due": null}
+{"text": "I transferred ₹980 to Harish by PhonePe on 18th December. He keeps saying it hasn't shown up. My passbook has the debit.", "label": "upi_transfer", "amount_rupees": 980, "event_date": "2026-12-18", "promised_due": null}
+{"text": "Hi team, UPI to my tenant Mr Bose, amount 11,000 rupees, date 17 Dec 2026, status unknown but balance reduced", "label": "upi_transfer", "amount_rupees": 11000, "event_date": "2026-12-17", "promised_due": null}
+{"text": "maine papa ko 21 dec ko 4500 rs bheje phonepe se, unko nahi mile aur mera balance kam ho gaya", "label": "upi_transfer", "amount_rupees": 4500, "event_date": "2026-12-21", "promised_due": null}
+{"text": "IDFC FIRST: Your UPI transfer of ₹3,333 to Nikhil Rane on 22-Dec-26 was not successful. Funds were deducted.", "label": "upi_transfer", "amount_rupees": 3333, "event_date": "2026-12-22", "promised_due": null}
+{"text": "Paid Rs 260 at Apollo Pharmacy with a QR code on 20-12-2026. Shopkeeper got no message, my money is gone.", "label": "upi_merchant", "amount_rupees": 260, "event_date": "2026-12-20", "promised_due": null}
+{"text": "Your UPI payment of Rs 1,099 for Airtel broadband on 16-12-2026 failed. Amount deducted from account.", "label": "upi_merchant", "amount_rupees": 1099, "event_date": "2026-12-16", "promised_due": null}
+{"text": "At the petrol pump on 21 Dec I scanned and paid 500 rupees, their speaker didn't announce it, bank says debited", "label": "upi_merchant", "amount_rupees": 500, "event_date": "2026-12-21", "promised_due": null}
+{"text": "BookMyShow booking not confirmed but Rs 780 taken by UPI on 19-12-2026", "label": "upi_merchant", "amount_rupees": 780, "event_date": "2026-12-19", "promised_due": null}
+{"text": "Exam form fee Rs 1,450 paid by UPI on 15-12-2026, site shows payment failed, bank shows debit", "label": "upi_merchant", "amount_rupees": 1450, "event_date": "2026-12-15", "promised_due": null}
+{"text": "kirana dukaan pe 320 ka upi kiya 22 dec ko, uska phone pe message nahi aaya aur paise kat gaye", "label": "upi_merchant", "amount_rupees": 320, "event_date": "2026-12-22", "promised_due": null}
+{"text": "Dominos order failed after I paid Rs 645 on GPay, 20 Dec. Money deducted.", "label": "upi_merchant", "amount_rupees": 645, "event_date": "2026-12-20", "promised_due": null}
+{"text": "Canara Bank: Rs 899 debited by UPI on 21-12-26. Status: FAILURE. Ref 638000000202", "label": "upi_unknown", "amount_rupees": 899, "event_date": "2026-12-21", "promised_due": null}
+{"text": "Tata CLiQ: your return for order 77001122 is accepted. Rs 3,450 will be refunded by 02-01-2027.", "label": "shopping_refund", "amount_rupees": 3450, "event_date": null, "promised_due": "2027-01-02"}
+{"text": "Refund of ₹560 for Blinkit order 4451 raised on 20-12-2026. Expect it within 3 days.", "label": "shopping_refund", "amount_rupees": 560, "event_date": "2026-12-20", "promised_due": "2026-12-23"}
+{"text": "Lenskart: We have cancelled your order on 18 Dec 2026. Rs 1,999 will be returned to source in 7 days.", "label": "shopping_refund", "amount_rupees": 1999, "event_date": "2026-12-18", "promised_due": "2026-12-25"}
+{"text": "The hotel cancelled my booking and promised to return 5,200 rupees in 10 days", "label": "shopping_refund", "amount_rupees": 5200, "event_date": null, "promised_due": "2027-01-02"}
+{"text": "FirstCry has initiated refund INR 749 (order 9981) dt 19-12-2026, T+5 working days", "label": "shopping_refund", "amount_rupees": 749, "event_date": "2026-12-19", "promised_due": "2026-12-25"}
+{"text": "Decathlon support: your refund of Rs 2,299 has been processed on 21-12-2026 and may take up to 5 days to reflect", "label": "shopping_refund", "amount_rupees": 2299, "event_date": "2026-12-21", "promised_due": "2026-12-26"}
+{"text": "redBus: Trip cancelled by operator. Full refund of Rs 1,180 within 4 days. Ticket TR55201", "label": "shopping_refund", "amount_rupees": 1180, "event_date": null, "promised_due": "2026-12-27"}
+{"text": "I returned the shoes to Ajio on 10 Dec, 2,100 rupees refund is still not in my bank", "label": "shopping_refund", "amount_rupees": 2100, "event_date": "2026-12-10", "promised_due": null}
+{"text": "Axis Bank: INR 1,300 credited to A/c XX11 on 22-12-26. Info: UPI/REV/638000000101", "label": "money_back", "amount_rupees": 1300, "event_date": "2026-12-22", "promised_due": null}
+{"text": "Amazon Pay: refund Rs 420 received in your bank account on 20 Dec 2026", "label": "money_back", "amount_rupees": 420, "event_date": "2026-12-20", "promised_due": null}
+{"text": "Your failed payment of ₹3,333 was returned to your account XX90 today", "label": "money_back", "amount_rupees": 3333, "event_date": "2026-12-23", "promised_due": null}
+{"text": "HDFC Bank: Rs 749.00 credited to a/c XX3344 on 22-12-26 towards refund from FIRSTCRY", "label": "money_back", "amount_rupees": 749, "event_date": "2026-12-22", "promised_due": null}
+{"text": "SBI: Rs 2,000 withdrawn at ATM Andheri on 22-12-26. Bal Rs 8,340.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Rs 180 paid to Chai Point via UPI on 23-12-26. Ref 638000000303", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Zepto: your order is out for delivery. Pay Rs 340 on delivery.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Your UPI ID has been created successfully. Start paying now.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Flat Rs 150 off on your next Swiggy order. Use code YUM.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Reminder: credit card bill of Rs 9,870 due on 28-12-2026.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "UPI transaction of Rs 90 to Metro failed. Your account was not charged.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Your salary of Rs 45,000 has been credited on 01-12-2026", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Amit has requested Rs 600 from you on Google Pay", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Your refund request has been received. We will get back to you after review.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Payment of Rs 1,099 to Airtel is successful. Thank you.", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Final notice: your KYC expires today. Update at kyc-verify.online to avoid account block", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Pay Rs 99 as verification charge to receive your pending refund of Rs 6,500", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Install TeamViewer so our agent can process your refund of Rs 1,200", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Accept the collect request of Rs 1 on your UPI app to get cashback of Rs 1,000", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "Your bank account will be frozen. Share OTP with RBI officer to stop it", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "मैंने 20 दिसंबर को राहुल को ₹1,500 यूपीआई से भेजे, पैसे कट गए लेकिन उसे नहीं मिले", "label": "upi_transfer", "amount_rupees": 1500, "event_date": "2026-12-20", "promised_due": null}
+{"text": "आपके खाते से 21-12-2026 को UPI द्वारा रु 800 सीमा शर्मा को भेजने में विफल। राशि काट ली गई है। संदर्भ 638000000404", "label": "upi_transfer", "amount_rupees": 800, "event_date": "2026-12-21", "promised_due": null}
+{"text": "कल अपने भाई को फोनपे से 2000 रुपये भेजे थे, फेल हो गया पर बैलेंस कट गया", "label": "upi_transfer", "amount_rupees": 2000, "event_date": "2026-12-22", "promised_due": null}
+{"text": "दुकान पर क्यूआर से 350 रुपये दिए 22 दिसंबर को, दुकानदार को पैसे नहीं पहुंचे और मेरे खाते से कट गए", "label": "upi_merchant", "amount_rupees": 350, "event_date": "2026-12-22", "promised_due": null}
+{"text": "19-12-2026 को बिजली बिल का यूपीआई भुगतान ₹1,240 असफल रहा, लेकिन पैसे कट गए", "label": "upi_merchant", "amount_rupees": 1240, "event_date": "2026-12-19", "promised_due": null}
+{"text": "यूपीआई लेनदेन ₹600 दिनांक 20-12-2026 असफल। आपके खाते से राशि डेबिट हो गई है।", "label": "upi_unknown", "amount_rupees": 600, "event_date": "2026-12-20", "promised_due": null}
+{"text": "फ्लिपकार्ट: आपके ऑर्डर 5566778 का ₹1,299 रिफंड 18-12-2026 को शुरू किया गया है। 7 दिनों में मिल जाएगा।", "label": "shopping_refund", "amount_rupees": 1299, "event_date": "2026-12-18", "promised_due": "2026-12-25"}
+{"text": "मिंत्रा ने कहा था कि ₹899 का रिफंड 25-12-2026 तक आएगा", "label": "shopping_refund", "amount_rupees": 899, "event_date": null, "promised_due": "2026-12-25"}
+{"text": "आपका ₹1,240 का रिफंड 22-12-2026 को आपके खाते में जमा हो गया है", "label": "money_back", "amount_rupees": 1240, "event_date": "2026-12-22", "promised_due": null}
+{"text": "आपके खाते XX11 में ₹5,000 जमा किए गए हैं", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "₹200 का भुगतान चाय वाले को सफल रहा। धन्यवाद।", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "अपना ओटीपी किसी को न बताएं। बैंक कभी ओटीपी नहीं मांगता।", "label": "not_a_claim", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "आपका रिफंड ₹3,000 तैयार है। पाने के लिए अपना यूपीआई पिन डालें।", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "बधाई हो! आपने 25 लाख की लॉटरी जीती है। 9876543210 पर कॉल करें", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "आज रात आपकी बिजली काट दी जाएगी। तुरंत 9123456780 पर कॉल करें", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "केवाईसी अपडेट करने के लिए इस लिंक पर क्लिक करें http://kyc-up.top नहीं तो खाता बंद हो जाएगा", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}
+{"text": "गलती से आपके नंबर पर 2000 रुपये भेज दिए, कृपया 9988776655 पर वापस कर दें", "label": "scam", "amount_rupees": null, "event_date": null, "promised_due": null}

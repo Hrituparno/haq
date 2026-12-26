@@ -33,6 +33,7 @@ line-length = 140
 "haq/reader.py" = ["E501"]
 "haq/reports.py" = ["E501"]
 "haq/safety.py" = ["E501"]
+"haq/hindi.py" = ["E501"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S105", "S608"]

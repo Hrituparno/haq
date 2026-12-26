@@ -29,7 +29,7 @@ export function About({ onWiped }: { onWiped: () => Promise<void> }) {
           <p>{no.hit === 0 ? "It raised no false claims" : `It raised ${no.hit} false claim${no.hit === 1 ? "" : "s"}`} on {no.of} messages where nothing was owed.</p></div>; })}
       </section>}
       <section className="block"><h2>What it covers</h2>
-        <p>Failed UPI, IMPS and wallet payments, ATMs that gave no cash, and refunds from online shops. For wrong transfers, card payments, FASTag and payments you didn&apos;t make, it tells you who to contact.</p></section>
+        <p>Failed UPI, IMPS and wallet payments, ATMs that gave no cash, and refunds from online shops. For wrong transfers, card payments, FASTag and payments you didn&apos;t make, it tells you who to contact. It reads English and everyday Hindi.</p></section>
       <section className="block"><h2>Your data</h2>
         <p>If you report a mistake, only the copy you approve is kept, with names and numbers removed. It isn&apos;t linked to you, so it stays after you delete everything.</p>
         <p>Your payments are tied to this browser. They are deleted after 30 days without a visit.</p>

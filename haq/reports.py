@@ -9,7 +9,7 @@ from .words import WORDS
 
 _LINK = re.compile(r"\b(?:https?://|www\.)\S+", re.I)
 _ID = re.compile(r"\b[\w.+-]+@[\w.-]+")
-_WORD = re.compile(r"\[\w+\]|[^\W_][\w'’]*")
+_WORD = re.compile(r"\[\w+\]|[^\W_][\w'’\u0900-\u097f]*")
 
 
 def _mask(m: re.Match) -> str:

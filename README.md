@@ -12,8 +12,8 @@ Show it a message or a document. It works out who owes you, finds the official r
 
 - **An agent that can't skip its checks.** A planner chooses each step and a guard refuses any that isn't allowed yet: [`haq/agent.py`](haq/agent.py)
 - **No invented facts.** Amounts, dates and names that aren't in the message are dropped: [`haq/grounding.py`](haq/grounding.py)
-- **Accuracy measured on unseen messages, failures included.** Three rounds showed that pattern rules stop improving at 70-78%: [results](#accuracy)
-- **Built for mistakes.** The reader is wrong about 3 times in 10, so you confirm or fix every case before relying on it.
+- **Accuracy measured on unseen messages, failures included.** Four rounds, with checks on messages other people wrote: [results](#accuracy)
+- **Built for mistakes.** The reader still makes mistakes, so you confirm or fix every case before relying on it.
 
 > **Where the AI is:** the agent can read with a language model through Ollama, or with a built-in reader made of pattern rules. The built-in reader is the default, and every score below is for it. No language model has been scored yet.
 
@@ -54,26 +54,39 @@ The Insights screen shows how much came back, month by month, who keeps you wait
 
 ## Accuracy
 
-Scored once on 50 held-out messages, written after the last change to the reader:
+Scored once on 60 messages written before the last round of changes. 17 of them are in Hindi script:
 
 | Check | Built-in reader |
 |---|---|
-| Understood what happened | 35 of 50 |
-| Right amount | 23 of 29 |
-| Right date | 25 of 29 |
-| Right refund deadline | 7 of 10 |
-| Scams caught | 5 of 6 |
-| False claims raised | 3 of 21 |
+| Understood what happened | 56 of 60 |
+| Right amount | 25 of 31 |
+| Right date | 28 of 31 |
+| Right refund deadline | 9 of 10 |
+| Scams caught | 9 of 10 |
+| False claims raised | 0 of 29 |
 
-**Three rounds, same result.** Each round used a new unseen set. Its misses were then studied and the set moved into the tuning data (now 126 messages, 125 typed correctly).
+The version before scored 33 of 60, partly because it could not read Hindi script.
+
+**Read this score with care.** The same person wrote the messages and the rules, so it is probably higher than it would be on real ones. Two checks used bank alerts from open-source SMS parsers, which nobody here wrote. The alerts themselves are not copied into this repo.
+
+| Alerts written by others | Before | After |
+|---|---|---|
+| 438 ordinary alerts: false claims | 0 | 0 |
+| The same 438: needless questions | 37 | 5 |
+| 63 UPI alerts with "it failed" added after them: right kind and amount | not measured | 61 |
+
+"Before" here is midway through this round, when the first run showed the problem.
+
+**How it moved.** Each round used a new unseen set. Its misses were then studied and the set moved into the tuning data (now 176 messages).
 
 | Round | Unseen messages understood |
 |---|---|
 | 1 | 32 of 41 (78%) |
 | 2 | 35 of 45 (78%) |
 | 3 | 35 of 50 (70%) |
+| 4 | 56 of 60 (93%) |
 
-On the round 3 messages, the round 2 reader scores 34 and the current one 35. Tuning patterns fixes the messages you have seen and barely moves the ones you have not. That is the case for a language model reader, which is supported but not yet scored. With Ollama running, this scores one and shows it next to the built-in reader in the app:
+Rounds 1 to 3 added patterns and barely moved. Round 4 changed the approach: when Haq is unsure it asks what went wrong, it ignores the help lines banks add to every alert, and a small word list reads Hindi script (`haq/hindi.py`). A language model reader is supported but not yet scored. With Ollama running, this scores one and shows it next to the built-in reader in the app:
 
 ```bash
 python -m evals.run --model qwen3:8b --save
@@ -152,7 +165,7 @@ Or `docker build -t haq . && docker run -p 8000:8000 haq`.
 
 - Cards, FASTag, NEFT, wrong transfers and payments you did not make are explained, not tracked.
 - A shop's working-day deadline skips weekends and national holidays. State holidays differ, so it is shown as approximate.
-- Reads English and some Hindi in English letters. Other scripts get the form instead.
+- Reads English and everyday Hindi, in either script. Other languages get the form instead.
 - Haq shows a deadline when you open it or through a calendar reminder. It does not send notifications.
 - The scam check misses some scams. "No claim found" does not mean a message is safe.
 - A case belongs to one browser. There are no accounts.

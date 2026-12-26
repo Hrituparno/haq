@@ -16,7 +16,7 @@
 {"text": "UPI payment of Rs 700 to Ravi failed. No amount was debited.", "received": "2026-12-26", "want": "nothing"}
 {"text": "UPI payment of Rs 700 to Ravi failed on 24-12-26.", "received": "2026-12-26", "want": "ask", "question": "debited"}
 {"text": "My friend Meena sent me Rs 2,000 by UPI on 22-12-26 but it has not been received. Her account was debited.", "received": "2026-12-26", "want": "help", "topic": "receiver"}
-{"text": "कल मैंने राहुल को ₹2,000 भेजे थे UPI से, पैसे कट गए पर पेमेंट फेल हो गया", "received": "2026-12-26", "want": "help", "topic": "language"}
+{"text": "कल मैंने राहुल को ₹2,000 भेजे थे UPI से, पैसे कट गए पर पेमेंट फेल हो गया", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 2000}
 {"text": "bhai kal maine Rahul ko 2000 rupaye bheje the gpay se, paise kat gaye par usko nahi mile", "received": "2026-12-26", "want": "track", "kind": "upi_transfer", "amount": 2000}
 {"text": "UPI மூலம் ₹1,500 ராஜுவுக்கு அனுப்பினேன், பணம் கழிக்கப்பட்டது ஆனால் பரிவர்த்தனை தோல்வி", "received": "2026-12-26", "want": "help", "topic": "language"}
 {"text": "I sent two thousand rupees to Rahul by GPay on 22-12-26, it failed and money was cut", "received": "2026-12-26", "want": "ask", "question": "amount"}

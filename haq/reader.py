@@ -23,7 +23,7 @@ _AMOUNT = re.compile(
     # SBI writes "debited by 1850.0" with no currency
     r"\bdebited (?:by|for|with) (\d[\d,]*\.\d{1,2}|\d[\d,]{2,9})(?![-/.,]?\d|[-/]|\s*(?:days?|times)\b)", re.I)
 _NOT_THE_AMOUNT = re.compile(
-    r"\b(bal|balance|limit|cashback|voucher|coupon|discount|charge|charges|fee|off|worth|order value|total|mrp|original|up ?to)\b[^.;]{0,18}$", re.I)
+    r"\b(bal|balance|limit|cashback|voucher|coupon|discount|off|up ?to)\b[^.;]{0,18}$", re.I)
 
 _DATES = [
     (re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"), "ymd"),
@@ -54,23 +54,28 @@ FAILED = re.compile(
     r"\b(?:never|didn'?t|did not)\s+(?:arrive|land|come|show up|turn up|clear)(?:ed)?\b|"
     r"\bnothing\s+(?:has\s+)?(?:arrived|came|come|reached|received)\b|"
     r"\b(?:is|was|still|went) (?:missing|nowhere|unpaid)\b|\batak\s?gay[aei]\b|\bphas\s?gay[aei]\b|"
+    r"\bcould not be\b|\b(?:not|never)\s+(?:been\s+)?(?:showing|confirmed|placed|successful|shown)\b|\bno record\b|\bn['’]t shown?\b|"
+    r"\b(?:has|have|got|gets?|received|shows?|sees?)\s+(?:nothing|no (?:message|sms|record|money|payment|entry))\b|\bstatus (?:is )?unknown\b|"
+    r"\b(?:show(?:s|ing)?|says?|saying)\s+(?:still )?(?:processing|pending|failed|error)\b|"
     r"\bdeclined\b|\btimed? ?out\b|\bstuck\b|\bpending\b|"
     r"\b(?:not|never|didn'?t|did not|hasn'?t|has not|wasn'?t)\s+(?:been\s+|yet\s+)?"
     r"(?:credited|received?|get|got|reach(?:ed)?|gone|go|completed?|processed|confirm(?:ed)?)|"
     r"\bnahi+n?\s+(?:mil[aei]|a+y[aei]|gay[aei]|pahun?ch[aei]|hu[aei])", re.I)
-_DEBITED = re.compile(
-    r"\b(debited|deducted|cut|sent|paid|debit|transferred|gone|charged)\b|\bbalance (?:went down|dropped|reduced)\b|"
+DEBITED = re.compile(
+    r"\b(debited|deducted|cut|sent|paid|debit|transferred|gone|charged|taken|took)\b|"
+    r"\bbalance (?:went down|dropped|(?:is |was |got )?(?:reduced|less|lower|short))\b|\b(?:left|gone from|out of) my (?:account|bank)\b|\bbalance kam\b|"
+    r""
     r"\bkat\s?(?:gay?[aei]|gaye|liya|liye|chuk[aei]|raha)\b|\b(?:bhej[aei]|gay[aei]|diy[aei]|chal[aei] gay[aei])\b", re.I)
 _NO_DEBIT = re.compile(
-    r"\b(?:no (?:amount|money)|(?:amount|money|account)[^.]{0,20}\bnot)\b[^.]{0,25}\b(?:debited|deducted)"
-    r"|\bnot (?:been )?(?:debited|deducted)", re.I)
+    r"\b(?:no (?:amount|money)|(?:amount|money|account)[^.]{0,20}\bnot)\b[^.]{0,25}\b(?:debited|deducted|charged)"
+    r"|\bnot (?:been )?(?:debited|deducted|charged)", re.I)
 _FUTURE = re.compile(
     r"\b(will|shall|to be|should|expected|initiated|within|would|soon|may take|takes?|processing)\b", re.I)
 _BACK = re.compile(
     r"\b(?:refund|reversal|reversed|refunded|returned)\b[^.]{0,60}\b(?:credited|received|successful|completed)\b|"
-    r"\bcredited\b.{0,80}\b(?:refund|reversal|reversed|rev)\b|\breturned to your (?:bank |a/?c |account)|"
+    r"\bcredited\b.{0,80}\b(?:refund|reversal|reversed|rev)\b|\b(?:returned|reversed) to your (?:bank |a/?c |account)|\bcredited\b.{0,60}\b(?:towards|for) (?:your )?refund\b|\bupi/rev/|"
     r"\b(?:has|have) been (?:reversed|refunded)\b|"
-    r"\b(?:is|was|been) reversed\b|\bgot (?:my|the) (?:refund|money back)\b|\bbeen credited back\b", re.I)
+    r"\b(?:is|was|been) reversed\b|\bgot (?:my|the) (?:refund|money back)\b|(?<!be )(?<!be re)\brefunded to your\b|\bbeen credited back\b", re.I)
 _CAME_BACK = re.compile(r"\bgot (?:it|the money|my money|money|the amount) back\b|\bmoney (?:came|has come|is) back\b|"
                         r"\brefunded (?:rs\.?|₹|inr)\s*[\d,.]+ on\b", re.I)
 _NOT_BACK = re.compile(r"(?:\b(?:not|never|nahi+n?)\b|n['’]t\b)[^.]{0,20}\b(?:credited|received|refunded|reversed|returned|mil[ae]|got|get|gotten|come|came)\b", re.I)
@@ -85,46 +90,53 @@ _REAL_UPI = re.compile(r"\b(?:upi|vpa|qr)\b", re.I)
 _IMPS = re.compile(r"\bimps\b", re.I)
 _TIP = re.compile(r"\b(?:if|when|whenever|agar|may|might)\b[^.]{0,25}\b(?:payment|transaction|transfer|upi|recharge|order|fail)\b", re.I)
 _REFUND = re.compile(
-    r"\brefund(?:ed|s|ing)?\b|\bmoney back\b|\bback (?:in|to|into) your (?:bank |upi )?(?:account|wallet|card)\b|"
+    r"\b(?:money|amount|\d)\b[^.]{0,20}\b(?:will|shall) be (?:returned|sent back)\b|\breturned to (?:the )?source\b|"
+    r"\bpromised to return\b|\brefund(?:ed|s|ing)?\b|\bmoney back\b|\bback (?:in|to|into) your (?:bank |upi )?(?:account|wallet|card)\b|"
     r"\b(?:receive|get)\b.{0,25}\bback\b|\bwapas\b.{0,30}\b(?:aa|mil|kar)", re.I)
 _SHOPPING = re.compile(
-    r"\b(order|return(?:ed)?|cancel(?:led|lation|ed)?|item|product|seller|booking|ticket|delivery|shop|store)\b", re.I)
+    r"\b(order|return(?:ed)?|cancel(?:led|lation|ed)?|item|product|seller|booking|ticket|delivery|shop|store|subscription|course|membership|hotel|trip|plan)\b", re.I)
 _TO_SHOP = re.compile(
     r"\b(merchant|shop|store|restaurant|cafe|canteen|petrol|pump|medical|pharmacy|kirana|recharge|bill|order|"
-    r"mart|traders|enterprises|supermarket|hotel|checkout|dukaan|dukan)\b", re.I)
+    r"mart|traders|enterprises|supermarket|hotel|checkout|dukaan|dukan|grocer(?:y|ies)|cylinder|gas|booking|fees?|portal|college|school|exam|cashier|electricity|broadband|ticket|"
+    r"cab|auto|clinic|doctor|salon|gym|shopkeeper|dukandar|wal[ae] ko)\b", re.I)
 _TO_PERSON = re.compile(
-    r"\b(friend|brother|sister|mother|father|mom|mum|dad|landlord|roommate|flatmate|cousin|uncle|aunty|bhai|"
+    r"\b(friend|brother|sister|mother|father|mom|mum|dad|landlord|roommate|flatmate|behen|mr|mrs|cousin|uncle|aunty|bhai|"
     r"bhaiya|didi|mummy|papa|maa|wife|husband|son|daughter|colleague|teacher|maid|tenant|"
     r"(?:he|she) (?:says?|said|hasn'?t|did|didn'?t|never|checked|got)|usko|unko|use nahi|"
     r"beneficiary|payee|receiver|recipient)\b", re.I)
-_PROMO = re.compile(r"\b(offer|sale|win|flat|upto|up to|coupon|subscribe|loan|apply now|pre-?approved)\b", re.I)
+_PROMO = re.compile(r"\b(offer|sale|win|flat|upto|up to|coupon|use code|buy now|shop now|prices? start\w*|subscribe|loan|apply now|pre-?approved)\b", re.I)
 
 _NAME = r"((?<![A-Za-z])[A-Z][A-Za-z0-9&'.]{0,30}(?:\s+[A-Z][A-Za-z0-9&']{0,30}){0,3})(?![/\w])"
 _NAME_ENDS = re.compile(r"\s+(?:ref(?:no|erence)?|utr|rrn|upi|via|on|has|is|was|not|info|avl|bal|status|date|txn|transaction|failed|using|by|and|for)\b.*$|"
                         r"(?<=[a-z]{3})\.\s.*$|(?<=[A-Z]{4})\.\s.*$", re.I | re.S)
 _PARTY = [
+    re.compile(r"\bto\s+([\u0900-\u0963]+(?:\s+[\u0900-\u0963]+)?)(?=\s)"),  # a name in Hindi script, after haq.hindi
     re.compile(r"\b(?:to|vpa|at)\s+(?:vpa\s+)?([\w.-]{1,64}@[a-z]{2,20})\b", re.I),
     re.compile(rf"\b(?:[Tt]o|TO|[Tt]owards|TOWARDS)\s+(?:my\s+\w+\s+|M/s\.?\s+)?{_NAME}"),
     re.compile(rf"{_NAME} (?:is |was |has )?(?:not|never) (?:been |yet )?(?:credited|received|paid)"),
     re.compile(rf"\b(?:[Aa]t|[Ff]rom|[Bb]y)\s+{_NAME}"),
-    re.compile(r"\b(?:to|at)\s+((?:my|the)\s+\w+)", re.I),
+    re.compile(r"\b(?:to|at)\s+((?:my|the)\s+\w+(?:\s+(?:pump|store|shop|stall|office|counter)\b)?)", re.I),
 ]
 _NOT_A_NAME = re.compile(
     r"^(upi|a/?c|ac|x{2,}\w*|account|bank|your|rs|inr|the bank|vpa|imps|neft|ref|the account|sbi|hdfc|icici|axis|kotak|pnb|"
     r"my account|my bank|the beneficiary|the merchant|source|original|" + "|".join(_MONTHS) + r")\b", re.I)
 
 
+_LESS_LIKELY = re.compile(r"\b(charge|charges|fee|worth|order value|total|mrp|original)\b[^.;]{0,18}$", re.I)
+
+
 def amounts(text: str) -> list[int]:
     """Amounts in paise, best candidate first. Balances, fees and offers are left out."""
-    found = []
+    found, weak = [], []
     for m in _AMOUNT.finditer(text):
         if _NOT_THE_AMOUNT.search(text[max(0, m.start() - 30):m.start()]):
             continue
         value = (m.group(1) or m.group(3) or m.group(5) or m.group(6)).replace(",", "").rstrip(".")
         paise = round(float(value) * 100 * _BIG.get((m.group(2) or m.group(4) or "").lower(), 1))
         if 0 < paise <= MAX_PAISE:
-            found.append(paise)
-    return found
+            # "Exam fee Rs 1,450" is the amount when nothing better is there
+            (weak if _LESS_LIKELY.search(text[max(0, m.start() - 30):m.start()]) else found).append(paise)
+    return found or weak
 
 
 def dates(text: str, received: date) -> list[tuple[date, bool]]:
@@ -166,9 +178,11 @@ def dates(text: str, received: date) -> list[tuple[date, bool]]:
 
 def promise(text: str) -> tuple[int, bool] | None:
     """The longest wait the message promises, as (days, are_working_days)."""
+    if m := re.search(r"\bT\s?\+\s?(\d{1,2})\b\s*(working|business|bank)?", text):
+        return int(m.group(1)), bool(m.group(2))
     for m in _PROMISE.finditer(text):
         before = text[max(0, m.start() - 60):m.start()]
-        if re.search(r"\b(within|in|takes?|expected|next|wait)\b", before, re.I) or re.match(
+        if re.search(r"\b(within|in|takes?|expected|next|wait|up ?to)\b", before, re.I) or re.match(
                 r"\s*(me|mein|mai)\b", text[m.end():], re.I) or m.group(3):
             n = int(m.group(2) or m.group(1))
             if m.group(4).lower().startswith(("h", "g")):
@@ -203,7 +217,27 @@ def party(text: str) -> str | None:
     return None
 
 
+_FOOTER = re.compile(
+    r"\b(?:to|for|report)\s+(?:any\s+)?dispute\b(?:[^.\n]|\.(?=\S))*|\bdispute\s*-?\s*call\b(?:[^.\n]|\.(?=\S))*|\bcall\s+[\d -]{6,}\s*(?:for|to)\s+(?:any\s+)?(?:dispute|report)(?:[^.\n]|\.(?=\S))*|"
+    r"\b(?:trxn\.? |txn\.? )?not\s+(?:you|u|done by you|by you)\s*\?(?:[^.\n]|\.(?=\S))*|\bblock\s+(?:a/?c|card|upi)\s*\?(?:[^.\n]|\.(?=\S))*|\bsms\s+(?:block|blk)\b(?:[^.\n]|\.(?=\S))*|"
+    r"\bif\s+(?:not|this was not|txn not)\b[^.\n]*(?:\.|$)|\bcall\s+\d[\d -]{5,}\s*if\b(?:[^.\n]|\.(?=\S))*|\bsmall txns\?(?:[^.\n]|\.(?=\S))*", re.I)
+
+
+_OWN_WORDS = re.compile(r"\b(?:but|however|the payment|my payment|this payment|it (?:has |is |was )?(?:failed|not|stuck)|failed|money|paise|par|lekin)\b", re.I)
+
+
+def body(text: str) -> str:
+    """The message without the help line banks add to every alert, such as "Not you? Call 1800..."."""
+    def own_words(m: re.Match) -> str:  # a complaint typed straight after the help line is kept
+        start = _OWN_WORDS.search(m.group(0))
+        return " . " + m.group(0)[start.start():] if start else " "
+
+    return _FOOTER.sub(own_words, text)
+
+
 def kind_of(text: str) -> Kind:
+    text = body(text)
+    text = re.sub(r"(?<=\d)\.(?=\d)", "", text)  # so a decimal point is not taken for the end of a sentence
     failed = bool(FAILED.search(text))
     upi = bool(UPI.search(text) or (_TRANSFER.search(text) and not _OTHER_RAIL.search(text)))
     if _NO_DEBIT.search(text):
@@ -213,17 +247,17 @@ def kind_of(text: str) -> Kind:
     if _BACK.search(text) and not _FUTURE.search(text) and not _NOT_BACK.search(text):
         return Kind.MONEY_BACK
     if FAILED.search(text) or _NO_CASH.search(text):
-        if _ATM.search(text) and _NO_CASH.search(text) and _DEBITED.search(text):
+        if _ATM.search(text) and _NO_CASH.search(text) and DEBITED.search(text):
             return Kind.ATM_CASH
-        if _IMPS.search(text) and FAILED.search(text) and _DEBITED.search(text):
+        if _IMPS.search(text) and FAILED.search(text) and DEBITED.search(text):
             return Kind.IMPS_TRANSFER
-        if _WALLET.search(text) and not _REAL_UPI.search(text) and _DEBITED.search(text) and not _REFUND.search(text):
+        if _WALLET.search(text) and not _REAL_UPI.search(text) and DEBITED.search(text) and not _REFUND.search(text):
             return Kind.WALLET_PAYMENT
     shop = bool(SHOP.search(text))
     if _REFUND.search(text) and (shop or _SHOPPING.search(text)) and not (upi and failed) and (
             shop or amounts(text) or reference(text)):
         return Kind.NOT_A_CLAIM if _PROMO.search(text) and not reference(text) else Kind.SHOPPING_REFUND
-    if upi and failed and (_DEBITED.search(text) or (_WILL_RETURN.search(text) and amounts(text) and not re.search(r"\bif\b[^.]{0,20}\bfails\b", text, re.I))):
+    if upi and failed and (DEBITED.search(text) or (_WILL_RETURN.search(text) and amounts(text) and not re.search(r"\bif\b[^.]{0,20}\bfails\b", text, re.I))):
         return payment_kind(text)
     return Kind.NOT_A_CLAIM
 
@@ -238,9 +272,14 @@ def payment_kind(text: str) -> Kind:
     return Kind.UPI_UNKNOWN
 
 
+def no_loss(text: str) -> bool:
+    """The message itself says nothing was taken, or it is an offer or a general tip."""
+    return bool(_NO_DEBIT.search(text) or _PROMO.search(text) or _TIP.search(text) or _BACK.search(text))
+
+
 def failed_without_debit(text: str) -> bool:
     """A UPI payment failed, and the message does not say if money was taken."""
-    return bool(UPI.search(text) and FAILED.search(text) and amounts(text) and not _DEBITED.search(text)
+    return bool(UPI.search(text) and FAILED.search(text) and amounts(text) and not DEBITED.search(text)
                 and not _NO_DEBIT.search(text) and not _REFUND.search(text) and not _BACK.search(text)
                 and not _PROMO.search(text) and not _TIP.search(text))
 
