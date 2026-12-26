@@ -1,4 +1,3 @@
-import io
 import uuid
 from datetime import date, timedelta
 
@@ -65,18 +64,6 @@ def test_delete_everything(web):
     web.post("/api/messages", json={"text": UPI})
     assert web.delete("/api/workspace").status_code == 204
     assert web.get("/api/cases").json()["cases"] == []
-
-
-def test_screenshot(web):
-    from PIL import Image, ImageDraw, ImageFont
-
-    img = Image.new("RGB", (1100, 160), "white")
-    ImageDraw.Draw(img).text((20, 50), "Rs 2000 debited to Rahul via UPI but failed", "black", ImageFont.load_default(40))
-    buf = io.BytesIO()
-    img.save(buf, "PNG")
-    out = web.post("/api/screenshots", files={"file": ("a.png", buf.getvalue())})
-    assert "Rs 2000 debited to Rahul" in out.json()["text"]
-    assert web.post("/api/screenshots", files={"file": ("a.png", b"not an image")}).status_code == 415
 
 
 def test_manual_case_uses_the_same_rules(web):

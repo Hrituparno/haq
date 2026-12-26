@@ -56,3 +56,4 @@ Sources are stored with each rule in `haq/rules.py`.
 - The interface follows habits people already have from payment apps: amount first, quick actions, a list of names, a progress line and sheets. The colours, icons and logo are Haq's own, so it cannot be mistaken for a bank or payment app.
 - Insights are computed on request from cases and message counts. Messages the agent turns away are counted, never kept.
 - Moving the demo date back undoes anything dated later, so the ledger never shows a refund from the future.
+- Documents are identified by content, not name. Text from a picture is always shown to the user first, with doubtful numbers named, because one wrong digit in a reference ruins a complaint.

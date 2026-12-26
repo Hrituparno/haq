@@ -14,6 +14,7 @@ export type Outcome = {
   outcome: "scam" | "not_a_claim" | "needs_info" | "case" | "money_back"; trace: Step[]; reasons: string[];
   injection: boolean; case: Case | null; match: Case | null; duplicate: boolean; arrived_on: string | null;
 };
+export type Doc = { text: string; kind: "pdf" | "image" | "email" | "word" | "text"; scanned: boolean; trimmed: boolean; doubtful: string[]; received_on: string | null };
 export type Insights = {
   months: number; cases: number; has_sample: boolean; back: number; out: number; back_count: number; out_count: number;
   days_to_return: number | null; on_time: number; on_time_of: number; compensation_possible: number; compensation_received: number;
@@ -58,7 +59,7 @@ const json = <T,>(path: string, method?: string, body?: unknown) => call(path, m
 export const api = {
   book: () => json<Book>("/cases"),
   send: (text: string, received_on?: string) => json<Outcome>("/messages", "POST", { text, received_on: received_on || null }),
-  screenshot: (file: File) => { const f = new FormData(); f.append("file", file); return json<{ text: string }>("/screenshots", "POST", f); },
+  document: (file: File) => { const f = new FormData(); f.append("file", file); return json<Doc>("/documents", "POST", f); },
   manual: (body: object) => json<Case>("/cases", "POST", body),
   answer: (id: string, value: string) => json<Case>(`/cases/${id}/answer`, "POST", { value }),
   mark: (id: string, what: string, on?: string) => json<Case>(`/cases/${id}/mark`, "POST", { what, on: on || null }),

@@ -1,6 +1,7 @@
 const paths = {
   message: "M4 5h16v11H9l-5 4zM8 9h8M8 12.500h5",
   image: "M4 5h16v14H4zM4 16l5-5 4 4 2.500-2.500L20 17M15.500 9h.01",
+  file: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5",
   pen: "M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3",
   play: "M7 5l12 7-12 7z",
   home: "M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z",

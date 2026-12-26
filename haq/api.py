@@ -1,11 +1,9 @@
 """HTTP API. Also serves the built web app when web/out exists."""
 
 import hashlib
-import io
 import json
 import os
 import re
-import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
@@ -14,13 +12,14 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response, UploadFile
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import cases, guard, insights, rules, sample
+from . import cases, documents, guard, insights, rules, sample
 from .agent import Agent, State
 from .db import Case, Run, Workspace, _now, delete_unused, make_sessions, wipe
 from .letters import letter
@@ -29,7 +28,6 @@ from .models import Kind, Reading, nice_date, rupees
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_CASES = 200
-MAX_IMAGE = 5 * 1024 * 1024
 
 
 def build_agent() -> Agent:
@@ -54,7 +52,6 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Haq", lifespan=lifespan)
 guard.install(app, ROOT / "web" / "out")
-reading_image = threading.Semaphore(1)  # text recognition is heavy: one image at a time
 
 
 def database():
@@ -236,36 +233,16 @@ def add_by_hand(body: ManualIn, db: Db, w: Space) -> dict:
     return out
 
 
-@app.post("/api/screenshots")
-def read_screenshot(file: UploadFile, w: Space) -> dict:
-    """Return the text in an image so the user can check it before the agent sees it."""
-    import pytesseract
-    from PIL import Image
-
-    data = file.file.read(MAX_IMAGE + 1)
-    if len(data) > MAX_IMAGE:
-        raise HTTPException(413, "That image is over 5 MB. Try a smaller one.")
+@app.post("/api/documents")
+def read_document(file: UploadFile, w: Space) -> documents.Document:
+    """Return the text in a file so the user can check it before the agent sees it. The file is not kept."""
     try:
-        img = Image.open(io.BytesIO(data), formats=("PNG", "JPEG", "WEBP"))
-        if img.width * img.height > 25_000_000:
-            raise HTTPException(413, "That image is too large. Crop it to the message.")
-        img = img.convert("L")
-    except (OSError, ValueError, Image.DecompressionBombError):
-        raise HTTPException(415, "Use a PNG, JPG or WebP image.") from None
-    if img.width < 1000:
-        img = img.resize((img.width * 2, img.height * 2))
-    if not reading_image.acquire(timeout=15):
-        raise HTTPException(503, "Haq is busy reading other images. Try again in a moment, or paste the text.")
-    try:
-        text = pytesseract.image_to_string(img, timeout=20)
-    except (RuntimeError, pytesseract.TesseractError, OSError):
-        raise HTTPException(503, "Could not read the image. Paste the text instead.") from None
-    finally:
-        reading_image.release()
-    text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
-    if len(text) < 5:
-        raise HTTPException(422, "No text found in that image. Crop it to the message, or paste the text.")
-    return {"text": text[:4000]}
+        doc = documents.read(file.file.read(documents.MAX_FILE + 1))
+    except documents.Unreadable as e:
+        raise HTTPException(e.code, str(e)) from None
+    if doc.received_on and not rules.RULE_START <= doc.received_on <= today_for(w):
+        doc.received_on = None
+    return doc
 
 
 @app.get("/api/cases")
@@ -383,3 +360,9 @@ def health() -> dict:
 
 if (ROOT / "web" / "out").is_dir():
     app.mount("/", StaticFiles(directory=ROOT / "web" / "out", html=True))
+else:
+    @app.get("/", response_class=HTMLResponse)
+    def not_built() -> str:
+        return ("<h1>Haq is running, but the web app isn't built yet</h1>"
+                "<p>In the <b>web</b> folder, run <code>npm ci</code> and then <code>npm run build</code>. "
+                "Then restart this server.</p><p>The API is ready: <a href='/docs'>/docs</a></p>")

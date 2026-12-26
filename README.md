@@ -2,9 +2,9 @@
 
 An AI agent that catches money you are owed and forgot to chase.
 
-A UPI payment fails after your account is debited. A shop says "refund in 5-7 days" and goes quiet. Paste the message, and Haq works out who owes you, finds the official rule, watches the deadline and prepares the complaint. You check it and send it.
+A UPI payment fails after your account is debited. A shop says "refund in 5-7 days" and goes quiet. Paste the message or upload the document, and Haq works out who owes you, finds the official rule, watches the deadline and prepares the complaint. You check it and send it.
 
-![Haq on a phone: home, a late payment, and a blocked scam](docs/images/app.png)
+![Haq on a phone: home, a late payment, and insights](docs/images/app.png)
 
 ## How it works
 
@@ -22,6 +22,12 @@ A planner picks the next tool, and a guard allows only tools whose preconditions
 - **Messages are data.** Text that tries to give the agent orders is flagged and kept away from the model (`haq/safety.py`).
 - **Status is derived.** A case's state is worked out from its facts and today's date, so it can't go stale (`haq/cases.py`).
 - **Late refunds stay open.** If a failed UPI payment comes back late, compensation of ₹100 a day may still be owed. Haq tracks that separately.
+
+## Documents
+
+![Uploading a document, checking the text, and the result](docs/images/documents.png)
+
+Upload a PDF, scan, photo, screenshot, email, Word or text file (`haq/documents.py`). Haq recognises the type from the content, turns sideways and tilted photos the right way up, handles dark mode, and keeps only the parts about money from long documents. Numbers it is unsure of are read twice, and any still in doubt are shown to you to check. Locked PDFs and unclear photos get a clear reason instead of a guess. Files are read once and not kept.
 
 ## Insights
 
@@ -60,15 +66,35 @@ Request limits per visitor, one image read at a time, a size cap on uploads, a s
 
 ## Run it
 
-Needs Python 3.12+, Node 22 and, for screenshots, Tesseract.
+Needs Python 3.12+, Node 22 and, for photos and scans, [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html).
+
+**1. Build the web app** (any system):
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-(cd web && npm ci && npm run build)
-uvicorn haq.api:app            # http://localhost:8000
-pytest                         # tests
+cd web
+npm ci
+npm run build
+cd ..
 ```
+
+**2. Start Haq.** On Mac or Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+uvicorn haq.api:app
+```
+
+On Windows (PowerShell):
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m uvicorn haq.api:app
+```
+
+Open http://localhost:8000. Run the tests with `python -m pytest`.
 
 Or `docker build -t haq . && docker run -p 8000:8000 haq`.
 

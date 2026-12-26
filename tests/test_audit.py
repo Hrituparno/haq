@@ -90,7 +90,7 @@ def test_limits(web, monkeypatch):
 
 
 def test_oversized_upload_is_refused(web):
-    assert web.post("/api/screenshots", files={"file": ("a.png", b"x" * 7_000_000)}).status_code == 413
+    assert web.post("/api/documents", files={"file": ("a.png", b"x" * 7_000_000)}).status_code == 413
 
 
 @pytest.mark.parametrize(

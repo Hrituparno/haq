@@ -9,7 +9,7 @@ import { Row } from "@/components/Row";
 import { api, day, money, type Book } from "@/lib/api";
 import { needsYou } from "@/lib/cases";
 
-const quick: [AddMode, IconName, string][] = [["message", "message", "Paste message"], ["image", "image", "Use screenshot"], ["manual", "pen", "Enter details"], ["examples", "play", "Try example"]];
+const quick: [AddMode, IconName, string][] = [["message", "message", "Paste message"], ["file", "file", "Upload document"], ["manual", "pen", "Enter details"], ["examples", "play", "Try example"]];
 const filters = ["All", "Needs you", "Waiting", "Money back"] as const;
 
 export default function App() {
