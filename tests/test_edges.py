@@ -253,3 +253,81 @@ def test_older_database_gets_the_new_columns(tmp_path):
     with make_sessions(url)() as db:
         assert db.query(Case).count() == 0
     assert "steps" in {c["name"] for c in inspect(engine).get_columns("cases")}
+
+
+# Second audit
+
+
+def test_double_tap_is_one_step(web):
+    case = send(web, SHOP)["case"]
+    for _ in range(3):
+        assert mark(web, case, "partial", amount=400).json()["back_paise"] == 400_00
+
+
+def test_compensation_can_be_chased_to_the_end(web):
+    case = send(web, UPI)["case"]
+    mark(web, case, "refunded")
+    asked = mark(web, case, "asked").json()
+    assert asked["asked_on"] and asked["letter"] is None and asked["status"] == "compensation"
+    assert mark(web, case, "escalated").status_code == 422
+    web.post("/api/clock", json={"days": 31})
+    later = web.get("/api/cases").json()["cases"][0]
+    assert "Ombudsman" in later["letter"]["to"] and "More than 30 days" in later["letter"]["body"]
+    web.post("/api/clock", json={"days": 0})
+    refused = mark(web, case, "refused").json()
+    assert "They refused on" in refused["letter"]["body"]
+    assert mark(web, case, "escalated").json()["ask_raised_on"]
+    assert mark(web, case, "dropped").json()["status"] == "closed"
+    assert web.get("/api/insights").json()["compensation_possible"] == 0
+
+
+def test_unconfirmed_payment_is_not_counted(web):
+    case = send(web, UPI)["case"]
+    assert case["unconfirmed"] and web.get("/api/insights").json()["out"] == 0
+    assert not web.post(f"/api/cases/{case['id']}/confirm").json()["unconfirmed"]
+    assert web.get("/api/insights").json()["out"] == 2000_00
+
+
+def test_correction_keeps_the_totals_right(web):
+    fix = {"kind": "shopping_refund", "event_date": (TODAY - timedelta(days=12)).isoformat()}
+    case = send(web, SHOP)["case"]
+    mark(web, case, "partial", amount=1000)
+    assert web.put(f"/api/cases/{case['id']}", json={**fix, "amount_rupees": 900}).status_code == 422
+    other = send(web, SHOP.replace("1122334455", "9988776655"))["case"]
+    mark(web, other, "refunded")
+    done = web.put(f"/api/cases/{other['id']}", json={**fix, "amount_rupees": 500}).json()
+    assert (done["back_paise"], done["left_paise"]) == (500_00, 0)
+
+
+def test_odd_spaces_do_not_hide_a_duplicate(web):
+    send(web, UPI)
+    assert send(web, UPI.replace(" ", "\u00a0\u00a0").replace("Rs", "\u200bRs"))["duplicate"]
+
+
+def test_unseen_sets_never_get_worse():
+    for file, least in (("edge_new", 48), ("edge_new2", 25)):
+        ok = sum(right(r, got(Agent(), r["text"], date.fromisoformat(r.get("received", "2026-12-23")))) for r in rows(file))
+        assert ok >= least, file
+
+
+@pytest.mark.parametrize("message", [
+    "sent 500 to rahul sharma by upi failed", "Rs 500 to राहुल failed", "I paid suresh at 12 mg road pune", "pan ABCDE1234F", "RAHUL SHARMA"])
+def test_report_keeps_no_private_words(message):
+    clean = reports.clean(message).lower()
+    assert not any(x in clean for x in ("rahul", "sharma", "राहुल", "suresh", "pune", "abcde"))
+    assert reports.clean(clean) == clean  # cleaning twice changes nothing
+
+
+def test_sbi_wording():
+    g = got(Agent(), "Dear UPI user A/C X1111 debited by 725.50 on date 19Dec26 trf to ANITA RAO Refno 637000000001 failed -SBI")
+    assert (g["outcome"], g["amount"], g["date"]) == ("case", 725.5, date(2026, 12, 19))
+    assert got(Agent(), "A/C X1111 debited by 20-12-26 for UPI to Asha failed")["amount"] is None
+
+
+@pytest.mark.skipif("postgres" not in __import__("os").environ["DATABASE_URL"], reason="SQLite has no row locks")
+def test_eight_taps_at_once_save_one_payment(web):
+    from concurrent.futures import ThreadPoolExecutor
+    web.get("/api/cases")
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: web.post("/api/messages", json={"text": UPI}), range(8)))
+    assert len(web.get("/api/cases").json()["cases"]) == 1

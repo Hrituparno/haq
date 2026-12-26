@@ -48,7 +48,7 @@ def rows(name: str) -> list[dict]:
 
 def main() -> None:
     agent = Agent()
-    for name in ("edge_known", "edge_new"):
+    for name in ("edge_known", "edge_new", "edge_new2"):
         if not (HERE / f"{name}.jsonl").exists():
             continue
         all_rows, misses = rows(name), []

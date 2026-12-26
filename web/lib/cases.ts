@@ -8,7 +8,9 @@ export const late = (c: Case) => `${c.days_late} day${c.days_late === 1 ? "" : "
 
 /** The colour a payment wears everywhere: red needs you, blue is waiting, yellow is a question, green is back. */
 export type Look = "red" | "blue" | "yellow" | "green";
-export const look = (c: Case): Look => c.status === "needs_info" ? "yellow" : c.status === "closed" ? "green" : needsYou(c) ? "red" : "blue";
+/** Waiting on the bank about the extra ₹100 a day. */
+const claimWaits = (c: Case) => c.status === "compensation" && !!c.asked_on && !c.letter;
+export const look = (c: Case): Look => c.status === "needs_info" || c.unconfirmed ? "yellow" : claimWaits(c) ? "blue" : c.status === "closed" ? "green" : needsYou(c) ? "red" : "blue";
 
 /** What is still to come: the money and any delay amount, or only the delay amount once the money is back. */
 export const stillOwed = (c: Case) => c.status === "closed" ? 0 : c.left_paise + c.compensation_paise;
@@ -22,6 +24,7 @@ export const daysLeft = (c: Case, today: string) => (c.due ? Math.max(0, daysTo(
 export const passed = (c: Case, today: string) => (c.due ? Math.min(1, Math.max(0.03, daysTo(c.event_date, today) / Math.max(1, daysTo(c.event_date, c.due)))) : 0);
 
 export function label(c: Case, today: string): string {
+  if (c.unconfirmed && c.status !== "needs_info") return "Check the details";
   switch (c.status) {
     case "needs_info": return "One answer needed";
     case "no_date": return "No date given";
@@ -30,7 +33,7 @@ export function label(c: Case, today: string): string {
     case "complained": return "Complaint sent";
     case "escalate": return c.refused_on ? "They refused" : `Complained ${short(c.complained_on!)}`;
     case "escalated": return "Escalated";
-    case "compensation": return "Extra still due?";
+    case "compensation": return c.ask_raised_on ? "Claim escalated" : !c.asked_on ? "Extra still due?" : c.letter ? "Take it higher" : "Asked for extra";
     case "closed": return c.reached_on ? "Reached them" : `Back ${short(c.refunded_on!)}`;
   }
 }
@@ -68,6 +71,7 @@ export function stages(c: Case): Stage[] {
   if (c.status === "escalate" || c.status === "escalated") s.push({ name: c.higher.title, state: "now" });
   else if (c.complained_on && !back) s.push({ name: c.higher.title, note: `From ${day(c.can_escalate_from!)}`, state: "next" });
   s.push({ name: c.reached_on ? "Reached the other person" : "Money back", note: back ? day((c.refunded_on ?? c.reached_on)!) : undefined, state: back ? "done" : "next" });
-  if (c.status === "compensation") s.push({ name: "Compensation", note: `${c.compensation} may be due`, state: "now" });
+  if (c.asked_on) s.push({ name: "Asked for the extra", note: day(c.asked_on), state: "done" });
+  if (c.status === "compensation") s.push({ name: c.ask_raised_on ? "RBI Ombudsman" : "Compensation", note: `${c.compensation} may be due`, state: "now" });
   return s;
 }

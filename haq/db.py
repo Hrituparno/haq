@@ -47,6 +47,12 @@ class Case(Base):
     received_paise: Mapped[int | None] = mapped_column(BigInteger)  # how much came back, when it was not all of it
     reason: Mapped[str | None] = mapped_column(String(20))  # store_credit or rejected: why the shop is being asked
     steps: Mapped[list | None] = mapped_column(JSON)  # what each step changed, so the last one can be undone
+    unconfirmed: Mapped[bool | None] = mapped_column()  # read from a message, not yet checked by the user
+    # Chasing the ₹100 a day after the money itself is back
+    asked_on: Mapped[date | None] = mapped_column(Date)
+    ask_refused_on: Mapped[date | None] = mapped_column(Date)
+    ask_raised_on: Mapped[date | None] = mapped_column(Date)
+    dropped_on: Mapped[date | None] = mapped_column(Date)  # the user chose to stop
     last_status: Mapped[str | None] = mapped_column(String(20))
     sample: Mapped[bool] = mapped_column(default=False)
     trace: Mapped[list] = mapped_column(JSON, default=list)

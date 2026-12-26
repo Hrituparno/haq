@@ -24,7 +24,8 @@ export default function App() {
   }, []);
   useEffect(() => {
     load();
-    const read = () => { setHash(location.hash.slice(1)); window.scrollTo(0, 0); };
+    let at = location.hash;
+    const read = () => { if (location.hash !== at) window.scrollTo(0, 0); at = location.hash; setHash(at.slice(1)); };
     read();
     addEventListener("popstate", read);
     return () => removeEventListener("popstate", read);
@@ -34,8 +35,10 @@ export default function App() {
   const go: Go = useCallback((to, band) => {
     const home = to === "";
     if (band) last.current = { band, scroll: window.scrollY };
+    // An open panel has its own step in the history, so the back button closes it. Reuse that step when leaving from one.
+    const url = to ? `#${to}` : location.pathname;
+    if (history.state?.panel) history.replaceState(null, "", url); else history.pushState(null, "", url);
     const move = () => {
-      history.pushState(null, "", to ? `#${to}` : location.pathname);
       flushSync(() => setHash(to));
       window.scrollTo(0, home ? last.current.scroll : 0);
     };
@@ -55,10 +58,10 @@ export default function App() {
   const cases = book?.cases ?? [];
   const current = hash.startsWith("case-") ? cases.find((c) => c.id === hash.slice(5)) : undefined;
   const screen = current ? "case" : hash === "about" || hash === "insights" || hash === "back" ? hash : "home";
-  const item = (name: string, run: () => void) => <li><button type="button" onClick={() => { setMenu(false); run(); }}>{name}</button></li>;
+  const item = (name: string, run: () => void) => <li><button type="button" onClick={() => { run(); setMenu(false); }}>{name}</button></li>;
 
   return (
-    <div className={`app ${screen === "home" ? "at-home" : "at-page"}`}>
+    <main className={`app ${screen === "home" ? "at-home" : "at-page"}`}>
       <Home book={book} error={error} current={current?.id} go={go} add={(file) => setAdd({ file })} menu={() => setMenu(true)} demo={demo} skip={skip} starting={starting} retry={load} />
       <div className="side">
         {current && book ? <CasePage key={current.id} c={current} today={book.today} onChange={load} onBack={back} />
@@ -66,12 +69,12 @@ export default function App() {
             : <div className="paper">{screen !== "home" && <button type="button" className="plain back" aria-label="Back" onClick={back}><Icon name="back" size={28} /></button>}
               {screen === "insights" || (screen === "home" && cases.length > 0) ? <InsightsView book={book} onChange={load} /> : <About onWiped={async () => { go(""); await load(); }} />}</div>}
       </div>
-      {add && book && <AddScreen today={book.today} file={add.file} manual={add.manual} onClose={() => setAdd(null)} onSaved={load} open={(id) => { setAdd(null); go(`case-${id}`); }} />}
+      {add && book && <AddScreen today={book.today} file={add.file} manual={add.manual} onClose={() => setAdd(null)} onSaved={load} open={(id) => { go(`case-${id}`); setAdd(null); }} />}
       {menu && <Sheet title="Haq" onClose={() => setMenu(false)}><ul className="menu">
         {item("Insights", () => go("insights"))}
         {item("How Haq works", () => go("about"))}
         {item("Enter a payment by hand", () => setAdd({ manual: true }))}
         {cases.some((c) => c.sample) ? item("End the demo", () => demo(false)) : item("Load demo payments", () => demo(true))}</ul></Sheet>}
-    </div>
+    </main>
   );
 }

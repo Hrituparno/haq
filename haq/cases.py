@@ -1,5 +1,6 @@
 """The life of a case. Status is worked out from facts and today's date, never stored as truth."""
 
+import time
 from datetime import date
 from enum import StrEnum
 
@@ -59,7 +60,7 @@ def status(c: Case, today: date) -> Status:
     if c.reached_on:
         return Status.CLOSED
     if c.refunded_on:
-        return Status.COMPENSATION if owed(c, today) and not c.compensated_on else Status.CLOSED
+        return Status.COMPENSATION if owed(c, today) and not c.compensated_on and not c.dropped_on else Status.CLOSED
     if c.escalated_on:
         return Status.ESCALATED
     if c.complained_on:
@@ -152,7 +153,8 @@ def rewind(c: Case, today: date) -> bool:
         return False
     while c.steps and date.fromisoformat(c.steps[-1]["on"]) > today:
         _take_back(c)
-    for name in ("complained_on", "refused_on", "escalated_on", "refunded_on", "reached_on", "compensated_on"):
+    for name in ("complained_on", "refused_on", "escalated_on", "refunded_on", "reached_on", "compensated_on",
+                 "asked_on", "ask_refused_on", "ask_raised_on", "dropped_on"):
         if (d := getattr(c, name)) and d > today:
             setattr(c, name, None)
     c.events[:] = [e for e in c.events if e.on <= today] or [Event(on=today, text="Case opened.")]
@@ -165,6 +167,12 @@ def correct(c: Case, r: Reading, today: date) -> None:
     assert r.event_date
     if any(d and d < r.event_date for d in (c.complained_on, c.refused_on, c.escalated_on, c.refunded_on, c.reached_on, c.compensated_on)):
         raise ValueError("That date is after a step you already recorded on this case.")
+    if c.received_paise is not None:
+        if c.refunded_on and c.received_paise == c.amount_paise:
+            c.received_paise = r.amount_paise  # it all came back, so the corrected amount did
+        elif r.amount_paise and c.received_paise >= r.amount_paise:
+            raise ValueError(f"You already recorded {rupees(c.received_paise)} coming back. Undo that first, or enter a higher amount.")
+    c.unconfirmed = None
     c.kind, c.amount_paise, c.event_date = r.kind, r.amount_paise, r.event_date
     c.party, c.reference, c.date_assumed, c.question = r.party, r.reference, False, None
     c.promise = {"promised_by": r.promised_by.isoformat()} if r.promised_by else None
@@ -180,10 +188,11 @@ def _check_day(c: Case, on: date, today: date) -> None:
         raise ValueError("That date is before the payment.")
 
 
-STEP_FIELDS = ("complained_on", "refused_on", "escalated_on", "refunded_on", "reached_on", "compensated_on", "received_paise")
+STEP_FIELDS = ("complained_on", "refused_on", "escalated_on", "refunded_on", "reached_on", "compensated_on", "received_paise",
+               "asked_on", "ask_refused_on", "ask_raised_on", "dropped_on")
 STEP_NAMES = {"complained": "complaint sent", "refused": "complaint refused", "escalated": "taken higher", "refunded": "money back",
               "settled": "money back", "partial": "part of the money back", "reached": "money reached them",
-              "compensated": "extra money received"}
+              "compensated": "extra money received", "asked": "asked for the extra", "dropped": "stopped chasing"}
 
 
 def mark(c: Case, what: str, on: date, today: date, paise: int | None = None) -> None:
@@ -194,7 +203,22 @@ def mark(c: Case, what: str, on: date, today: date, paise: int | None = None) ->
         raise ValueError("That date is before you complained.")
     before = {f: _plain(getattr(c, f)) for f in STEP_FIELDS}
     unpaid = not c.refunded_on and not c.reached_on and now is not Status.NEEDS_INFO
-    if what == "complained" and now in (Status.OVERDUE, Status.NO_DATE):
+    claim = now is Status.COMPENSATION
+    if claim and what in ("refused", "escalated") and c.asked_on and on < c.asked_on:
+        raise ValueError("That date is before you asked for the extra money.")
+    if what == "asked" and claim and not c.asked_on:
+        c.asked_on = on
+        log(c, on, "You asked for the extra money.")
+    elif what == "refused" and claim and c.asked_on and not c.ask_refused_on and not c.ask_raised_on:
+        c.ask_refused_on = on
+        log(c, on, "They refused to pay the extra money.")
+    elif what == "escalated" and claim and claim_ready(c, today):
+        c.ask_raised_on = on
+        log(c, on, "You took the claim to the RBI Ombudsman.")
+    elif what == "dropped" and claim:
+        c.dropped_on = on
+        log(c, on, "You chose to stop chasing the extra money.")
+    elif what == "complained" and now in (Status.OVERDUE, Status.NO_DATE):
         c.complained_on = on
         log(c, on, "You sent the complaint.")
     elif what == "refused" and now in (Status.COMPLAINED, Status.ESCALATE) and not c.refused_on:
@@ -226,8 +250,21 @@ def mark(c: Case, what: str, on: date, today: date, paise: int | None = None) ->
         log(c, on, "You received the compensation.")
     else:
         raise ValueError("That step does not fit this case right now.")
-    c.steps = [*(c.steps or []), {"what": what, "on": on.isoformat(), "before": before}]
+    c.unconfirmed = None  # acting on it means the facts are right
+    c.steps = [*(c.steps or []), {"what": what, "on": on.isoformat(), "before": before, "paise": paise, "at": time.time()}]
     refresh(c, today)
+
+
+def claim_ready(c: Case, today: date) -> bool:
+    """Can the claim for the ₹100 a day go to the Ombudsman now?"""
+    return bool(c.asked_on and not c.ask_raised_on and today >= rules.claim_from(c.asked_on, c.ask_refused_on))
+
+
+def just_done(c: Case, what: str, on: date, paise: int | None) -> bool:
+    """The same step a moment ago: a double tap, not a second event."""
+    last = (c.steps or [None])[-1]
+    return bool(last and (last["what"], last["on"], last.get("paise")) == (what, on.isoformat(), paise)
+                and time.time() - last.get("at", 0) < 10)
 
 
 def _plain(v: date | int | None) -> str | int | None:

@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response, Up
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -86,6 +86,18 @@ def workspace(db: Db, x_workspace: Annotated[str, Header()] = "") -> Workspace:
 Space = Annotated[Workspace, Depends(workspace)]
 
 
+def locked(db: Db, w: Space) -> Workspace:
+    """One change at a time for each visitor, so a double tap can't save or count something twice."""
+    mine = db.execute(select(Workspace).where(Workspace.id == w.id).with_for_update().execution_options(populate_existing=True)
+                      ).scalar_one_or_none()
+    if mine is None:
+        raise HTTPException(409, "Everything was just deleted. Reload the page.")
+    return mine
+
+
+Mine = Annotated[Workspace, Depends(locked)]
+
+
 def today_for(w: Workspace) -> date:
     return datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=w.days_ahead)
 
@@ -93,7 +105,7 @@ def today_for(w: Workspace) -> date:
 def find(db: Session, w: Workspace, case_id: str) -> Case:
     c = db.get(Case, case_id)
     if c is None or c.workspace != w.id:
-        raise HTTPException(404, "That case does not exist.")
+        raise HTTPException(404, "This payment was already deleted.")
     return c
 
 
@@ -111,6 +123,9 @@ def view(c: Case, today: date) -> dict:
         "amount": rupees(c.amount_paise) if c.amount_paise else None, "amount_paise": c.amount_paise or 0,
         "left_paise": cases.outstanding(c), "back_paise": cases.returned(c), "refused_on": c.refused_on, "reached_on": c.reached_on,
         "reason": c.reason, "undo": cases.STEP_NAMES[c.steps[-1]["what"]] if c.steps else None,
+        "unconfirmed": bool(c.unconfirmed), "asked_on": c.asked_on, "ask_raised_on": c.ask_raised_on,
+        "ask_refused_on": c.ask_refused_on, "dropped_on": c.dropped_on,
+        "claim_from": rules.claim_from(c.asked_on, c.ask_refused_on) if c.asked_on else None,
         "due_about": bool(c.due and (c.promise or {}).get("promised_working_days")),
         "event_date": c.event_date, "date_assumed": c.date_assumed, "due": c.due, "days_late": late,
         "compensation": rupees(cases.owed(c, today)), "compensation_paise": cases.owed(c, today),
@@ -125,6 +140,7 @@ def view(c: Case, today: date) -> dict:
 
 def _clean(text: str) -> str:
     """Drop control characters. Postgres refuses some of them outright."""
+    text = reader.tidy(text)
     return "".join(ch for ch in text if ch in "\n\t" or ch.isprintable() or ch.isspace()).strip()
 
 
@@ -159,7 +175,7 @@ class AnswerIn(BaseModel):
 
 
 class MarkIn(BaseModel):
-    what: Literal["complained", "refused", "escalated", "refunded", "partial", "settled", "reached", "compensated"]
+    what: Literal["complained", "refused", "escalated", "refunded", "partial", "settled", "reached", "compensated", "asked", "dropped"]
     on: date | None = None
     amount_rupees: float | None = Field(None, ge=0.01, le=rules.MAX_PAISE / 100, allow_inf_nan=False)
 
@@ -210,7 +226,7 @@ def already_have(mine, s: State) -> tuple[Case | None, bool]:
 
 
 @app.post("/api/messages")
-def add_message(body: MessageIn, db: Db, w: Space) -> dict:
+def add_message(body: MessageIn, db: Db, w: Mine) -> dict:
     today = today_for(w)
     received = body.received_on or today
     if received > today:
@@ -276,7 +292,7 @@ def check_message(text: str, answers: edges.Answers, example: bool, db: Session,
         else:
             check_room(db, w)
             c = cases.open_case(w.id, s)
-            c.sample = example
+            c.sample, c.unconfirmed = example, True if not assume_date else None
             db.add(c)
             db.flush()
             out["case"] = view(c, today)
@@ -301,14 +317,14 @@ def facts(body: ManualIn, today: date) -> Reading:
 
 
 @app.put("/api/cases/{case_id}")
-def correct(case_id: str, body: ManualIn, db: Db, w: Space) -> dict:
+def correct(case_id: str, body: ManualIn, db: Db, w: Mine) -> dict:
     """The user corrects what the agent read. Their word replaces every fact and the deadline is worked out again."""
     r = facts(body, today_for(w))
     return _change(db, w, case_id, lambda c, t: cases.correct(c, r, t))
 
 
 @app.post("/api/cases")
-def add_by_hand(body: ManualIn, db: Db, w: Space) -> dict:
+def add_by_hand(body: ManualIn, db: Db, w: Mine) -> dict:
     """For messages the agent misreads: the user states the facts, the same rules apply."""
     today = today_for(w)
     r = facts(body, today)
@@ -346,18 +362,29 @@ def list_cases(db: Db, w: Space) -> dict:
 
 
 @app.post("/api/cases/{case_id}/answer")
-def answer(case_id: str, body: AnswerIn, db: Db, w: Space) -> dict:
+def answer(case_id: str, body: AnswerIn, db: Db, w: Mine) -> dict:
     return _change(db, w, case_id, lambda c, t: cases.answer(c, body.value, t))
 
 
 @app.post("/api/cases/{case_id}/mark")
-def mark(case_id: str, body: MarkIn, db: Db, w: Space) -> dict:
-    return _change(db, w, case_id, lambda c, t: cases.mark(
-        c, body.what, body.on or t, t, round(body.amount_rupees * 100) if body.amount_rupees else None))
+def mark(case_id: str, body: MarkIn, db: Db, w: Mine) -> dict:
+    paise = round(body.amount_rupees * 100) if body.amount_rupees else None
+
+    def step(c: Case, t: date) -> None:
+        if not cases.just_done(c, body.what, body.on or t, paise):
+            cases.mark(c, body.what, body.on or t, t, paise)
+
+    return _change(db, w, case_id, step)
+
+
+@app.post("/api/cases/{case_id}/confirm")
+def confirm(case_id: str, db: Db, w: Mine) -> dict:
+    """The user checked what the agent read. Until then the payment is not counted."""
+    return _change(db, w, case_id, lambda c, t: setattr(c, "unconfirmed", None))
 
 
 @app.post("/api/cases/{case_id}/undo")
-def undo(case_id: str, db: Db, w: Space) -> dict:
+def undo(case_id: str, db: Db, w: Mine) -> dict:
     return _change(db, w, case_id, cases.undo)
 
 
@@ -397,7 +424,7 @@ def _change(db: Session, w: Workspace, case_id: str, do) -> dict:
 
 
 @app.delete("/api/cases/{case_id}")
-def delete_case(case_id: str, db: Db, w: Space) -> dict:
+def delete_case(case_id: str, db: Db, w: Mine) -> dict:
     db.delete(find(db, w, case_id))
     db.commit()
     return DONE
@@ -425,7 +452,7 @@ def reminder(case_id: str, db: Db, w: Space) -> Response:
 
 
 @app.post("/api/clock")
-def set_clock(body: ClockIn, db: Db, w: Space) -> dict:
+def set_clock(body: ClockIn, db: Db, w: Mine) -> dict:
     """Demo control: move this workspace's date. Going back undoes whatever was dated later."""
     move_clock(db, w, body.days)
     db.commit()
@@ -450,7 +477,7 @@ def get_insights(db: Db, w: Space, months: Annotated[int, Query(ge=1, le=12)] = 
 
 
 @app.post("/api/sample")
-def add_sample(db: Db, w: Space) -> dict:
+def add_sample(db: Db, w: Mine) -> dict:
     """Fill the ledger with made-up history. Does nothing if it is already there."""
     if db.query(Run).filter_by(workspace=w.id, sample=True).count() < len(sample.HISTORY):
         check_room(db, w)
@@ -460,7 +487,7 @@ def add_sample(db: Db, w: Space) -> dict:
 
 
 @app.delete("/api/sample")
-def remove_sample(db: Db, w: Space) -> dict:
+def remove_sample(db: Db, w: Mine) -> dict:
     for c in db.query(Case).filter_by(workspace=w.id, sample=True):
         db.delete(c)
     db.execute(delete(Run).where(Run.workspace == w.id, Run.sample))
@@ -471,7 +498,7 @@ def remove_sample(db: Db, w: Space) -> dict:
 
 
 @app.delete("/api/workspace")
-def delete_everything(db: Db, w: Space) -> dict:
+def delete_everything(db: Db, w: Mine) -> dict:
     wipe(db, w.id)
     db.commit()
     return DONE

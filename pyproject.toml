@@ -32,6 +32,7 @@ line-length = 140
 "haq/edges.py" = ["E501"]  # long patterns and sentences read better unbroken
 "haq/reader.py" = ["E501"]
 "haq/reports.py" = ["E501"]
+"haq/safety.py" = ["E501"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S105", "S608"]

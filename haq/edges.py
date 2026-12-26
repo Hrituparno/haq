@@ -43,10 +43,10 @@ _RELATIVE = (r"(?:friend|brother|sister|mother|father|mom|mum|dad|mummy|papa|wif
 
 _CUT = r"(?:debited|deducted|cut|charged|taken|took|gone)"
 _UNAUTHORISED = re.compile(
-    r"\bi\s+(?:have\s+)?(?:never|did\s?n[o']?t|did not)\s+(?:make|made|do|did|done|authori[sz]ed?|approved?|initiated?)\b|"
+    r"\bi\s+(?:have\s+)?(?:never|did\s?n[o']?t|did not)\s+(?:make|made|do|did|done|authori[sz]ed?|approved?|initiated?)\s+(?:(?:this|the|any|that|such|it|these)\b\s*)?(?:(?:rs\.?|₹|inr)\s*[\d,.]+\s*)?(?:upi\s*)?(?:payment|transaction|transfer|debit|txn|it\b|this\b|$)|"
     r"\bwithout my (?:permission|knowledge|consent|approval)\b|\b(?:not|never) (?:made|done|authori[sz]ed) by me\b|"
     r"\bmaine (?:nahi+n?|kabhi nahi+n?)\s+ki[ya]a?\b|\bunauthori[sz]ed (?:payment|transaction|debit|transfer)\b(?!\s*[?:,])", re.I)
-_BANK_FOOTER = re.compile(r"\bif (?:this is |it is |it's )?(?:not|un\w+)|\bnot you\b|\breport unauthori[sz]ed|\bfor unauthori[sz]ed", re.I)
+_BANK_FOOTER = re.compile(r"\bif wrong|\bif incorrect|\bin case of\b|\bif (?:this is |it is |it's )?(?:not|un\w+)|\bnot you\b|\breport unauthori[sz]ed|\bfor unauthori[sz]ed", re.I)
 _WRONG_ID = re.compile(
     r"\bwrong (?:upi|person|number|account|id|contact|qr|vpa|mobile|phone|one)\b|\bto the wrong\b|\bgalti se\b.{0,60}\b(?:bhej|chal|kar)|"
     r"\b(?:sent|paid|transferred)\b.{0,50}\bby mistake\b|\bby mistake\b.{0,30}\b(?:sent|paid|transferred)\b", re.I)
@@ -55,6 +55,9 @@ _FASTAG = re.compile(r"\bfast?\s?tag\b", re.I)
 _COMPLAINT = re.compile(r"\b(?:wrong(?:ly)?|extra|twice|two times|double|failed|did\s?n'?t|not|without|but|even though|still|despite)\b", re.I)
 _AUTOPAY = re.compile(r"\bauto\s?-?pay\b|\bauto\s?-?debit\b|\b(?:e-?)?mandate\b|\bstanding instruction\b|\bsubscription\b", re.I)
 _CANCELLED = re.compile(r"\bcancel(?:led|ed|ling)?\b|\bstopped\b|\brevoked\b|\bunsubscribed\b", re.I)
+_BOTH = re.compile(r"\b(?:both|all (?:of them|three|four)|each)\b", re.I)
+_ONLY_PART = re.compile(r"\bonly\b[^.]{0,25}\d|\d[\d,.]*\s+only\b", re.I)
+_OUT_OF = re.compile(r"\b(?:out of|of my|instead of|of the|but)\b[^.]{0,30}\d", re.I)
 _SENT_ME = re.compile(r"\b(?:sent|transferred|paid|bheje?|send)\s+(?:it to )?me\b|\bmujhe\b.{0,40}\bbhej|\bto my account\b.{0,40}\bnot (?:received|credited)", re.I)
 _THEIRS = re.compile(rf"\bmy {_RELATIVE}'?s\b.{{0,40}}\b(?:payment|transfer|money|account|transaction|upi)\b|"
                      rf"\b(?:his|her|their|uska|uske|unke)\b(?: \w+){{0,2}} (?:money|account|bank|paise|khate)\b.{{0,40}}\b{_CUT}\b", re.I)
@@ -105,7 +108,7 @@ def topic(text: str, kind: Kind) -> str | None:
     failed = bool(reader.FAILED.search(text))
     if own_words and _UNAUTHORISED.search(text):
         return "unauthorised"
-    if kind is Kind.MONEY_BACK:
+    if kind is Kind.MONEY_BACK and not _ONLY_PART.search(text):
         return None
     if _WRONG_ID.search(text) and not failed:
         return "wrong_id"
@@ -113,6 +116,13 @@ def topic(text: str, kind: Kind) -> str | None:
         return "fastag" if _COMPLAINT.search(text) and own_words and kind is not Kind.SHOPPING_REFUND else None
     if _AUTOPAY.search(text) and _CANCELLED.search(text) and lost and kind is not Kind.SHOPPING_REFUND:
         return "autopay"
+    if len(reader.amounts(text)) > 1 and _ONLY_PART.search(text) and _OUT_OF.search(text):
+        if re.search(r"\batm\b", text, re.I):
+            return "atm_part"
+        if re.search(r"\brefund", text, re.I):
+            return "part_refund"
+    if _BOTH.search(text) and failed and len(reader.amounts(text)) > 1 and kind is not Kind.SHOPPING_REFUND:
+        return "one_at_a_time"
     if _SENT_ME.search(text) and failed and not reader.SHOP.search(text):
         return "receiver"
     if kind in CLAIMS:
@@ -265,6 +275,18 @@ def advice(name: str, text: str, r: Reading | None) -> Advice:
             return Advice(title="This message looks cut off", form=True, steps=[
                 "Open the full message, copy all of it and paste it again.",
                 "Or enter the details yourself."])
+        case "one_at_a_time":
+            return Advice(title="Add these one at a time", form=True, steps=[
+                "I see more than one failed payment here, but I can't tell which details belong to which.",
+                "Paste the bank message for each payment, or enter each one yourself."])
+        case "atm_part":
+            return Advice(title="Add the missing cash", form=True, steps=[
+                "The ATM gave you part of the money, so the missing part is what you can claim.",
+                "Choose ATM gave no cash, and enter only the missing amount."])
+        case "part_refund":
+            return Advice(title="Add the part you're still owed", form=True, steps=[
+                "The shop sent only part of your refund.",
+                "If this refund is already in Haq, open it and tap The money came back. If not, enter the amount still missing."])
         case "not_debited":
             return Advice(title="Then nothing is owed", steps=["No money left your account, so there is nothing to get back.",
                           "If it shows up on your statement later, add it then."])

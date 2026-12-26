@@ -38,7 +38,7 @@
      }
     ],
     "no_answer": 0,
-    "median_ms": 1
+    "median_ms": 0
    },
    "heldout": {
     "messages": 50,
@@ -216,7 +216,7 @@
      }
     ],
     "no_answer": 0,
-    "median_ms": 1
+    "median_ms": 0
    }
   }
  ]

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, day, money, type Answers, type Case, type Doc, type Outcome, type Step } from "@/lib/api";
+import { useBack } from "@/lib/back";
 import { isShop, stillOwed, title } from "@/lib/cases";
 import { AskCard } from "./AskCard";
 import { Question } from "./CasePage";
@@ -18,6 +19,8 @@ function examples(today: string) {
     ["Scam", "Dear user, your refund of Rs 4,999 is approved. Click http://refund-help.xyz/claim and enter your UPI PIN to receive it."],
   ];
 }
+/** What you were typing, kept if the screen is closed by accident. In memory only. */
+let draft = "";
 const still = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Adding a message as a short conversation: you paste, the agent shows each check it made, then asks you to confirm. */
@@ -25,7 +28,7 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
   const box = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<"write" | "file" | "check" | "manual">(manual ? "manual" : file ? "file" : "write");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(file || manual ? "" : draft);
   const [received, setReceived] = useState(today);
   const [doc, setDoc] = useState<(Doc & { name: string }) | null>(null);
   const [error, setError] = useState("");
@@ -35,6 +38,7 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
   const [example, setExample] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  useBack(onClose);
   useEffect(() => { const d = box.current; if (d && !d.open) d.showModal(); return () => d?.close(); }, []);
   useEffect(() => { if (file) upload(file); }, [file]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -44,6 +48,9 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
   }, [result, seen]);
   const done = !!result && seen >= result.trace.length;
   useEffect(() => { if (mode === "check") end.current?.scrollIntoView({ block: "end", behavior: still() ? "auto" : "smooth" }); }, [seen, done, mode]);
+
+  // Move the reader's place to each new answer, so a screen reader hears it
+  useEffect(() => { if (done) box.current?.querySelector<HTMLElement>(".reply h3")?.focus({ preventScroll: true }); }, [done, result]);
 
   async function upload(f: File) {
     setMode("file"); setError("");
@@ -56,7 +63,7 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
   }
   async function check(message: string, example = false) {
     setText(message); setMode("check"); setError(""); setResult(null); setSeen(0); setAnswers({}); setExample(example);
-    try { const r = await api.send(message, received, example); setResult(r); await onSaved(); } catch (e) { setError((e as Error).message); setMode("write"); }
+    try { const r = await api.send(message, received, example); draft = ""; setResult(r); await onSaved(); } catch (e) { setError((e as Error).message); setMode("write"); }
   }
   async function reply(more: Answers) {
     const all = { ...answers, ...more };
@@ -67,7 +74,7 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
   const again = () => { setMode("write"); setResult(null); setText(""); setDoc(null); setSeen(0); };
 
   return (
-    <dialog ref={box} className="add" aria-label="Add a message" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={box} className="add" aria-label="Add a message" onCancel={(e) => { e.preventDefault(); if (e.target === box.current) onClose(); }}>
       <div className="add-top"><h2>{mode === "check" ? (done ? "What I found" : "Checking") : mode === "manual" ? "Enter the details" : doc ? "Check what I read" : "What happened?"}</h2>
         <button type="button" className="plain" aria-label="Close" onClick={onClose}><Icon name="close" size={28} /></button></div>
 
@@ -80,7 +87,7 @@ export function AddScreen({ today, file, manual, onClose, onSaved, open }: { tod
         {error && <p className="error" role="alert">{error}</p>}
         {doc && <DocNote doc={doc} />}
         <label className="sr" htmlFor="message">SMS, email, or what happened in your words</label>
-        <textarea id="message" className="big" rows={doc ? 8 : 6} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} autoFocus={!doc}
+        <textarea id="message" className="big" rows={doc ? 8 : 6} maxLength={4000} value={text} onChange={(e) => { setText(e.target.value); draft = e.target.value; }} autoFocus={!doc}
           placeholder="Paste the bank SMS or the shop's email. Or just tell me: I sent Rahul ₹2,000 and it never arrived." />
         <label className="when">Received on <input type="date" value={received} max={today} onChange={(e) => setReceived(e.target.value || today)} /></label>
         <div className="tools">
@@ -129,28 +136,28 @@ function Answer({ r, today, open, onSaved, onClose, byHand, again }: { r: Outcom
   const oops = error && <p className="error" role="alert">{error}</p>;
   const m = r.match;
 
-  if (r.outcome === "scam") return <div className="reply red"><h3>This looks like a scam</h3>
+  if (r.outcome === "scam") return <div className="reply red"><h3 tabIndex={-1}>This looks like a scam</h3>
     <ul>{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
     <p>Don&apos;t reply, tap links or call back. If you already paid or shared something, call the cybercrime helpline on 1930 now. The message was not saved.</p>
     <button type="button" onClick={onClose}>Close</button></div>;
   if (r.outcome === "help" && r.advice) return <Help a={r.advice} byHand={byHand} onClose={onClose} again={again} />;
-  if (r.outcome === "several") return <div className="reply"><h3>Tracking {r.cases.length} payment{r.cases.length === 1 ? "" : "s"}</h3>
+  if (r.outcome === "several") return <div className="reply"><h3 tabIndex={-1}>Tracking {r.cases.length} payment{r.cases.length === 1 ? "" : "s"}</h3>
     <dl>{r.cases.map((x) => <div key={x.id}><dt>{title(x)}</dt><dd>{money(stillOwed(x) || x.amount_paise)}</dd></div>)}</dl>
     <p>Open each one to check the details.</p><button type="button" className="main" onClick={onClose}>See them</button></div>;
-  if (r.outcome === "money_back" && m && r.partial) return <div className="reply yellow"><h3>Is this part of your {money(m.left_paise)} refund?</h3>
+  if (r.outcome === "money_back" && m && r.partial) return <div className="reply yellow"><h3 tabIndex={-1}>Is this part of your {money(m.left_paise)} refund?</h3>
     <p>{m.party ?? "The shop"} sent {r.arrived}. {money(m.left_paise - (r.arrived_paise ?? 0))} would still be due.</p>{oops}
     {([["partial", "Yes, more is due"], ["settled", "Yes, that's all of it"]] as const).map(([what, name]) => <button key={what} type="button" className={what === "partial" ? "main" : ""} disabled={busy}
       onClick={run(async () => { await api.mark(m.id, what, r.arrived_on && r.arrived_on >= m.event_date ? r.arrived_on : undefined, (r.arrived_paise ?? 0) / 100); await onSaved(); open(m.id); })}>{name}</button>)}
     <button type="button" className="quiet" onClick={onClose}>No, it&apos;s something else</button></div>;
-  if (r.outcome === "not_a_claim") return <div className="reply"><h3>I don&apos;t see money owed here</h3>
+  if (r.outcome === "not_a_claim") return <div className="reply"><h3 tabIndex={-1}>I don&apos;t see money owed here</h3>
     <p>I can misread messages, and this doesn&apos;t mean the message is safe. If money left your account, give me the details yourself.</p>
     <button type="button" className="main" onClick={byHand}>Enter the details</button><button type="button" onClick={again}>Try another message</button></div>;
-  if (r.outcome === "money_back") return <div className="reply green"><h3>{m ? `Is this your ${m.amount} back?` : "Money came back to you"}</h3>
+  if (r.outcome === "money_back") return <div className="reply green"><h3 tabIndex={-1}>{m ? `Is this your ${m.amount} back?` : "Money came back to you"}</h3>
     <p>{m ? `It matches your open payment${m.party ? ` with ${m.party}` : ""}. Check your account before you confirm.` : "None of your open payments has this amount, so there is nothing to update."}</p>{oops}
     {m && <button type="button" disabled={busy} onClick={run(async () => { await api.mark(m.id, "refunded", r.arrived_on ?? undefined); await onSaved(); open(m.id); })}>Yes, it arrived</button>}
     <button type="button" className={m ? "quiet" : ""} onClick={onClose}>{m ? "Not yet" : "Close"}</button></div>;
   if (!c) return null;
-  if (fixing) return <div className="reply"><h3>Fix the details</h3><Manual today={today} c={c} onAdded={async (id) => { await onSaved(); open(id); }} /></div>;
+  if (fixing) return <div className="reply"><h3 tabIndex={-1}>Fix the details</h3><Manual today={today} c={c} onAdded={async (id) => { await onSaved(); open(id); }} /></div>;
   if (c.question) return <div className="reply yellow">
     <Question key={c.question} c={c} busy={busy} act={(work) => run(async () => { const n = (await work()) as Case; setC(n); await onSaved(); })} />{oops}</div>;
 
@@ -163,9 +170,9 @@ function Answer({ r, today, open, onSaved, onClose, byHand, again }: { r: Outcom
     <p>{title(c)}</p><p className="reply-sum">{money(stillOwed(c))}</p>
     <dl>{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {r.injection && <p>This message contains instructions aimed at an AI. I ignored them.</p>}{oops}
-    {r.duplicate ? <><h3>You already have this one</h3><button type="button" className="main" onClick={() => open(c.id)}>Open it</button></> : <>
-      <h3>Did I read this right?</h3>
-      <button type="button" className="main" onClick={() => open(c.id)}>Yes, track it</button>
+    {r.duplicate ? <><h3 tabIndex={-1}>You already have this one</h3><button type="button" className="main" onClick={() => open(c.id)}>Open it</button></> : <>
+      <h3 tabIndex={-1}>Did I read this right?</h3>
+      <button type="button" className="main" disabled={busy} onClick={run(async () => { await api.confirm(c.id); await onSaved(); open(c.id); })}>Yes, track it</button>
       <div className="pick"><button type="button" onClick={() => setFixing(true)}>Fix it</button>
         <button type="button" disabled={busy} onClick={run(async () => { await api.remove(c.id); await onSaved(); onClose(); })}>Not owed to me</button></div></>}
   </div>;
@@ -173,7 +180,7 @@ function Answer({ r, today, open, onSaved, onClose, byHand, again }: { r: Outcom
 
 function Help({ a, byHand, onClose, again }: { a: NonNullable<Outcome["advice"]>; byHand: () => void; onClose: () => void; again: () => void }) {
   const [copied, setCopied] = useState("");
-  return <div className={`reply${a.urgent ? " red" : ""}`}><h3>{a.title}</h3>
+  return <div className={`reply${a.urgent ? " red" : ""}`}><h3 tabIndex={-1}>{a.title}</h3>
     {a.steps.length > 1 ? <ol>{a.steps.map((x) => <li key={x}>{x}</li>)}</ol> : <p>{a.steps[0]}</p>}
     {a.forward && <><blockquote>{a.forward}</blockquote>
       <button type="button" className="main" onClick={async () => { try { await navigator.clipboard.writeText(a.forward!); setCopied("Copied"); } catch { setCopied("Couldn't copy. Select the text instead."); } }}>Copy the message</button>

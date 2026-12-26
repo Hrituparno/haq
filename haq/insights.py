@@ -42,7 +42,7 @@ def _days(n: float) -> str:
 
 def build(all_cases: list[Case], all_runs: list[Run], today: date, months: int) -> dict:
     starts = window(today, months)
-    mine = [c for c in all_cases if starts[0] <= c.event_date <= today and c.amount_paise and not c.reached_on]
+    mine = [c for c in all_cases if starts[0] <= c.event_date <= today and c.amount_paise and not c.reached_on and not c.unconfirmed]
     runs = [r for r in all_runs if starts[0] <= r.on <= today]
     back = [c for c in mine if c.refunded_on]
     out = [c for c in mine if not c.refunded_on]
@@ -65,7 +65,7 @@ def build(all_cases: list[Case], all_runs: list[Run], today: date, months: int) 
                      "open": sum(not c.refunded_on for c in cs)} for g, cs in groups.items()),
                    key=lambda w: (-w["late"], w["name"]))[:6]
 
-    possible = [c for c in mine if cases.owed(c, today) and not c.compensated_on]
+    possible = [c for c in mine if cases.owed(c, today) and not c.compensated_on and not c.dropped_on]
     received = sum(cases.owed(c, today) for c in mine if c.compensated_on)
     dated = [c for c in back if c.due]
     on_time = sum(not _late(c, today) for c in dated)

@@ -1,0 +1,26 @@
+{"text": "Dear UPI user A/C X4321 debited by 1850.0 on date 19Dec26 trf to MANOJ TIWARI Refno 637111222333 failed. If not u? call 1800111109. -SBI", "want": "track", "kind": "upi_transfer", "amount": 1850}
+{"text": "Your UPI payment of ₹640 to Kavita Joshi failed on 20-12-2026. If debited, the amount will be reversed in 3 working days. Ref 637100001111", "want": "track", "kind": "upi_transfer", "amount": 640}
+{"text": "Payment of Rs 1,120 to Metro Cash Store via UPI on 21-12-2026 has failed. Your money will be returned within 5 days.", "want": "track", "kind": "upi_merchant", "amount": 1120}
+{"text": "UPI transfer Rs 900 to Sahil failed on 18-12-2026, amount shall be refunded to your account shortly", "want": "track", "kind": "upi_transfer", "amount": 900}
+{"text": "₹2,200 UPI payment to Nadia failed on 17-12-2026 and debited, but the money came back on 19-12-2026", "want": "back", "amount": 2200}
+{"text": "Rs 330 to Vinod failed on 18-12-2026 by UPI, deducted. I got the money back yesterday.", "want": "back", "amount": 330}
+{"text": "Rs 780 UPI to Tara failed on 18-12-2026, debited. I still haven't got it back.", "want": "track", "kind": "upi_transfer", "amount": 780}
+{"text": "Rs 500 UPI to Imran failed on 18-12-2026, money cut. I didn't make any mistake.", "want": "track", "kind": "upi_transfer", "amount": 500}
+{"text": "I did not make this Rs 6,700 UPI payment on 20-12-2026, please help", "want": "help", "topic": "unauthorised"}
+{"text": "Hello sir I sent Rs 2,000 to your number by mistake, kindly send it back to 9812345678@upi", "want": "scam"}
+{"text": "By mistake 3500 rupees transferred to you bhai, please return on GPay 9123456780", "want": "scam"}
+{"text": "This is customer care. For your refund of Rs 900 please tell the 6 digit code that came on your phone", "want": "scam"}
+{"text": "Your power supply will be disconnected tonight at 9 pm. Contact electricity officer 9345678901", "want": "scam"}
+{"text": "Congratulations! You are the lucky draw winner of Rs 10 lakh. Contact on WhatsApp 9234567890 to claim", "want": "scam"}
+{"text": "Parcel on hold at customs. Pay Rs 49 now at speedpost-india.co to release", "want": "scam"}
+{"text": "For your refund of Rs 1,500 submit account number and IFSC in this form forms.gle/abcd", "want": "scam"}
+{"text": "Transaction of Rs 9,999 initiated. To stop it call +91 99887 76655 now", "want": "scam"}
+{"text": "Rs 700 to Zoya and Rs 900 to Kabir on 19-12-2026 by UPI, both failed and were debited", "want": "help", "topic": "one_at_a_time"}
+{"text": "ATM gave only Rs 3,000 but debited Rs 5,000 on 20-12-2026", "want": "help", "topic": "atm_part"}
+{"text": "Flipkart refunded only Rs 800 out of Rs 1,300 for order 55443322", "want": "help", "topic": "part_refund"}
+{"text": "ICICI Bank: Rs 45 paid at toll using FASTag. In case of wrong deduction call 1800-2100-104", "want": "nothing"}
+{"text": "Returns policy: refunds are processed in 7 working days after the item reaches the store.", "want": "nothing"}
+{"text": "Your electricity bill of Rs 1,430 is due on 28-12-2026. Pay on the official app to avoid disconnection.", "want": "nothing"}
+{"text": "Rs 1,000 debited on 20-12-26 to Uma Devi via UPI. Ref 637122223333. Not you? Call 18002586161 or SMS BLOCKUPI to 7308080808", "want": "nothing"}
+{"text": "Hi, I sent you Rs 450 for dinner on GPay. Check and tell me.", "want": "nothing"}
+{"text": "INR 3,000.00 DEBITED FROM A/C XX9911 ON 19-12-26 TO DEEPAK VERMA VIA UPI. TRANSACTION FAILED. REF 637133334444", "want": "track", "kind": "upi_transfer", "amount": 3000}

@@ -8,6 +8,7 @@ export type Case = {
   complained_on: string | null; refunded_on: string | null; can_escalate_from: string | null; escalate_by: string | null; sample: boolean;
   left_paise: number; back_paise: number; refused_on: string | null; reached_on: string | null;
   reason: "store_credit" | "rejected" | null; undo: string | null; due_about: boolean;
+  unconfirmed: boolean; asked_on: string | null; ask_refused_on: string | null; ask_raised_on: string | null; claim_from: string | null; dropped_on: string | null;
   rule: Rule | null; higher: Rule; letter: { to: string; subject: string; body: string } | null;
   message: string; trace: Step[]; events: { on: string; text: string }[];
 };
@@ -66,6 +67,7 @@ const json = <T,>(path: string, method?: string, body?: unknown) => call(path, m
 export const api = {
   book: () => json<Book>("/cases"),
   send: (text: string, received_on?: string, example = false, answers: Answers = {}) => json<Outcome>("/messages", "POST", { text, received_on: received_on || null, example, answers }),
+  confirm: (id: string) => json<Case>(`/cases/${id}/confirm`, "POST"),
   undo: (id: string) => json<Case>(`/cases/${id}/undo`, "POST"),
   clean: (text: string) => json<{ text: string }>("/reports/clean", "POST", { text }),
   report: (text: string, outcome: string, problem: string) => call("/reports", "POST", { text, outcome, problem }),

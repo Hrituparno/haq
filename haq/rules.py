@@ -158,6 +158,11 @@ def escalate_by(kind: Kind, complained_on: date, refused_on: date | None = None)
         refused_on + timedelta(days=90) if refused_on else complained_on + timedelta(days=30 + 90))
 
 
+def claim_from(asked_on: date, refused_on: date | None) -> date:
+    """First day the RBI Ombudsman will take a compensation claim the bank did not settle."""
+    return refused_on or asked_on + timedelta(days=31)
+
+
 def can_escalate_from(kind: Kind, complained_on: date, refused_on: date | None = None) -> date:
     """First day the next authority will accept the complaint: at once after a refusal, else after 30 (or 31) full days."""
     if refused_on:

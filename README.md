@@ -88,14 +88,15 @@ Real messages are messy: "1.5 lakh", three payments in one SMS, a friend's payme
 | Messages | Before | After |
 |---|---|---|
 | 48 written before the fixes, scored once | 9 | 45 |
+| 26 more, written before the second audit's fixes | 8 | 25 |
 
-The three misses were fixed afterwards, so the score above is the fair one. "Before" is low partly because the old version had no advice to give. Run it with `python -m evals.edges`. The 43 messages the fixes were built for are tests now.
+The misses were fixed afterwards, so the scores above are the fair ones. The same person wrote the messages and the fixes, so real messages may score lower. "Before" is low partly because the old version had no advice to give. Run it with `python -m evals.edges`. The 43 messages the fixes were built for are tests now.
 
 When Haq still gets one wrong, the user can send it. They see a copy with names and numbers removed, can edit it, and it isn't linked to them. `python -m haq.reports` lists what was sent.
 
 ## Protection
 
-Request limits per visitor, one image read at a time, a size cap on uploads, a strict content security policy, and private keys stored only as hashes. `tests/test_audit.py` has one test for each problem found in the audit.
+Request limits per visitor, one image read at a time, a size cap on uploads, a strict content security policy, and private keys stored only as hashes. Changes for one visitor run one at a time, so a double tap can't save or count money twice. `tests/test_audit.py` and `tests/test_edges.py` cover the problems found in two audits.
 
 ## Run it
 

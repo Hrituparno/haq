@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, day, money, type Case } from "@/lib/api";
-import { isShop, late, lead, look, passed, short, stages, stillOwed } from "@/lib/cases";
+import { isShop, late, lead, look, passed, short, stages, stillOwed, title } from "@/lib/cases";
 import { Icon } from "./Icon";
 import { Manual } from "./Manual";
 import { Sheet } from "./Sheet";
@@ -15,7 +15,7 @@ export function CasePage({ c, today, onChange, onBack }: { c: Case; today: strin
   const [sheet, setSheet] = useState<"" | "letter" | "returned" | "delete" | "fix">("");
   const act: Act = (work) => async () => {
     setBusy(true); setError("");
-    try { await work(); await onChange(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
+    try { await work(); await onChange(); return true; } catch (e) { setError((e as Error).message); if (/already deleted/.test((e as Error).message)) await onChange().catch(() => {}); return false; } finally { setBusy(false); }
   };
   const [head, text] = next(c);
   const amount = c.status === "closed" ? (c.reached_on ? c.amount : money(c.back_paise)) : c.status === "needs_info" ? c.amount ?? "How much?" : money(stillOwed(c));
@@ -42,15 +42,24 @@ export function CasePage({ c, today, onChange, onBack }: { c: Case; today: strin
 
       <div className="panel">
         <section aria-label="Next step">
+          {c.unconfirmed && c.status !== "needs_info" && <><h2>Did I read this right?</h2>
+            <p>{title(c)}, {c.amount}, {isShop(c) ? "refund started" : "paid"} on {day(c.event_date)}. I won&apos;t count it until you say so.</p>
+            <button type="button" className="main wide" disabled={busy} onClick={act(() => api.confirm(c.id))}>Yes, track it</button>
+            <button type="button" className="wide" onClick={() => setSheet("fix")}>Fix the details</button></>}
+          {c.unconfirmed && c.status !== "needs_info" ? null : <>
           {c.status === "needs_info" ? <Question key={c.question} c={c} act={act} busy={busy} /> : <><h2>{head}</h2><p>{text}</p></>}
           {c.date_assumed && !c.refunded_on && <p className="hint">The message had no date, so I used the day you received it.</p>}
           {error && !sheet && <p className="error" role="alert">{error}</p>}
           {c.letter && <button type="button" className="main wide" onClick={() => setSheet("letter")}>Read and send</button>}
           {c.status === "waiting" && <button type="button" className="main wide" disabled={busy} onClick={remind}>Remind me in my calendar</button>}
-          {c.status === "compensation" && <button type="button" className="wide" disabled={busy} onClick={act(() => api.mark(c.id, "compensated"))}>I got the extra money</button>}
+          {c.status === "compensation" && <>
+            {c.asked_on && !c.ask_refused_on && !c.ask_raised_on && <button type="button" className="wide" disabled={busy} onClick={act(() => api.mark(c.id, "refused"))}>They refused</button>}
+            <button type="button" className="wide" disabled={busy} onClick={act(() => api.mark(c.id, "compensated"))}>I got the extra money</button>
+            <button type="button" className="link" disabled={busy} onClick={act(() => api.mark(c.id, "dropped"))}>Stop chasing this</button></>}
           {(c.status === "complained" || (c.status === "escalate" && !c.refused_on)) && <button type="button" className="wide" disabled={busy} onClick={act(() => api.mark(c.id, "refused"))}>They refused</button>}
           {!c.refunded_on && !c.reached_on && c.status !== "needs_info" && <button type="button" className="wide" onClick={() => setSheet("returned")}>The money came back</button>}
           {c.undo && <button type="button" className="link" disabled={busy} onClick={act(() => api.undo(c.id))}>Undo: {c.undo}</button>}
+          </>}
         </section>
         <section><h2>Progress</h2>
           <ol className="stages">{stages(c).map((s) => <li key={s.name} className={s.state}>
@@ -67,8 +76,8 @@ export function CasePage({ c, today, onChange, onBack }: { c: Case; today: strin
       </div>
 
       {sheet === "letter" && c.letter && <Sheet title="Your complaint" onClose={() => setSheet("")}>
-        <Letter c={c} error={error} busy={busy} sent={c.status === "compensation" ? null : async () => {
-          if (await act(() => api.mark(c.id, c.status === "escalate" ? "escalated" : "complained"))()) setSheet("");
+        <Letter c={c} error={error} busy={busy} sent={async () => {
+          if (await act(() => api.mark(c.id, c.status === "escalate" || (c.status === "compensation" && c.asked_on) ? "escalated" : c.status === "compensation" ? "asked" : "complained"))()) setSheet("");
         }} /></Sheet>}
       {sheet === "returned" && <Sheet title="The money came back" onClose={() => setSheet("")}>
         <Returned c={c} today={today} error={error} busy={busy} save={async (what, on, rupees) => { if (await act(() => api.mark(c.id, what, on, rupees))()) setSheet(""); }} /></Sheet>}
@@ -108,9 +117,13 @@ function next(c: Case): [string, string] {
     case "complained": return ["Now they have to answer", `If they refuse, tell me and you can go higher at once. If they don't settle it, you can go to the ${c.higher.title} from ${day(c.can_escalate_from!)}.`];
     case "escalate": return ["Take it higher", `You can now go to the ${c.higher.title}, for free.${c.escalate_by ? ` File by ${day(c.escalate_by)} to be safe.` : ""}`];
     case "escalated": return ["Nothing to do yet", "Tell me when the money arrives."];
-    case "compensation": return ["Ask for the rest", `Check your statement first. The bank should have added ${c.compensation} for being ${late(c)}.`];
+    case "compensation":
+      if (c.ask_raised_on) return ["The Ombudsman has your claim", "Tell me when the extra money arrives."];
+      if (c.asked_on && c.letter) return ["Take the claim higher", c.ask_refused_on ? "The bank refused, so you can go to the RBI Ombudsman now, for free." : "30 days have passed. You can go to the RBI Ombudsman now, for free."];
+      if (c.asked_on) return ["Now they have to answer", `If they refuse, tell me and you can go higher at once. If they don't reply, you can go to the RBI Ombudsman from ${day(c.claim_from!)}.`];
+      return ["Ask for the rest", `Check your statement first. The bank should have added ${c.compensation} for being ${late(c)}.`];
     default: if (c.reached_on) return ["All settled", c.days_late ? "It got there late. The RBI circular says the penalty for a late transfer goes to the person receiving it, so they can ask their bank about it." : "It got there after all."];
-      return ["All settled", c.days_late ? "The money is back with you." : "The money came back on time."];
+      return ["All settled", c.dropped_on ? "The money is back. You chose not to chase the extra." : c.days_late ? "The money is back with you." : "The money came back on time."];
   }
 }
 
@@ -132,7 +145,7 @@ export function Question({ c, act, busy }: { c: Case; act: Act; busy: boolean })
   </form>;
 }
 
-function Letter({ c, sent, busy, error }: { c: Case; sent: (() => void) | null; busy: boolean; error: string }) {
+function Letter({ c, sent, busy, error }: { c: Case; sent: () => void; busy: boolean; error: string }) {
   const l = c.letter!;
   const [body, setBody] = useState(l.body);
   const [copied, setCopied] = useState("");
@@ -146,7 +159,7 @@ function Letter({ c, sent, busy, error }: { c: Case; sent: (() => void) | null; 
     </div>
     <p role="status" className="hint">{copied || "Haq never sends anything. You do, after checking it."}</p>
     {error && <p className="error" role="alert">{error}</p>}
-    {sent && <button type="button" className="main wide" disabled={busy} onClick={sent}>I sent this</button>}
+    <button type="button" className="main wide" disabled={busy} onClick={sent}>I sent this</button>
   </>;
 }
 

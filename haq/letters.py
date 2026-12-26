@@ -3,7 +3,7 @@
 from datetime import date
 
 from . import rules
-from .cases import Status, kind, outstanding, owed, returned, status
+from .cases import Status, claim_ready, kind, outstanding, owed, returned, status
 from .db import Case
 from .models import Kind, nice_date, rupees
 
@@ -57,6 +57,15 @@ def letter(c: Case, today: date) -> dict | None:
                         f"{rule.source}, this had to be reversed by {nice_date(c.due)}. It is now {span} late.\n\nPlease "
                         f"return {amount}. {share} At ₹100 per day, that is {rupees(extra)} as of {nice_date(today)}. Please "
                         "also give me a complaint number." + sign}
+    if now is Status.COMPENSATION and c.asked_on:
+        if not claim_ready(c, today):
+            return None
+        reply = f"They refused on {nice_date(c.ask_refused_on)}." if c.ask_refused_on else "More than 30 days have passed without payment."
+        return {"to": "RBI Ombudsman (cms.rbi.org.in)", "subject": f"Compensation for late return of {amount}",
+                "body": f"Hello,\n\nMy account was debited for {pay}. The money was returned to me late.\n\n{facts}Returned "
+                        f"on: {nice_date(c.refunded_on)}\n\nIt was due by {nice_date(c.due)} under {rule.source}, and arrived {span} "
+                        f"late. I asked [bank name] for the compensation on {nice_date(c.asked_on)}, complaint number [number]. {reply}"
+                        f"\n\nI request any compensation due under this circular. At ₹100 per day, that is {rupees(extra)}." + sign}
     if now is Status.COMPENSATION:
         return {"to": to, "subject": f"Compensation for late return of {amount}",
                 "body": f"Hello,\n\nMy account was debited for {pay}. The money was returned to me late.\n\n{facts}Returned "
