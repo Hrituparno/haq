@@ -28,6 +28,7 @@ from .models import Kind, Reading, nice_date, rupees
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_CASES = 200
+DONE = {"ok": True}  # always send a body: empty 204 replies were turned into errors on the live site
 
 
 def build_agent() -> Agent:
@@ -287,10 +288,11 @@ def _change(db: Session, w: Workspace, case_id: str, do) -> dict:
     return out
 
 
-@app.delete("/api/cases/{case_id}", status_code=204)
-def delete_case(case_id: str, db: Db, w: Space) -> None:
+@app.delete("/api/cases/{case_id}")
+def delete_case(case_id: str, db: Db, w: Space) -> dict:
     db.delete(find(db, w, case_id))
     db.commit()
+    return DONE
 
 
 @app.get("/api/cases/{case_id}/reminder.ics")
@@ -339,29 +341,32 @@ def get_insights(db: Db, w: Space, months: Annotated[int, Query(ge=1, le=12)] = 
                           today_for(w), months)
 
 
-@app.post("/api/sample", status_code=204)
-def add_sample(db: Db, w: Space) -> None:
+@app.post("/api/sample")
+def add_sample(db: Db, w: Space) -> dict:
     """Fill the ledger with made-up history. Does nothing if it is already there."""
     if db.query(Run).filter_by(workspace=w.id, sample=True).count() < len(sample.HISTORY):
         check_room(db, w)
         db.add_all(sample.load(w.id, today_for(w)))
         db.commit()
+    return DONE
 
 
-@app.delete("/api/sample", status_code=204)
-def remove_sample(db: Db, w: Space) -> None:
+@app.delete("/api/sample")
+def remove_sample(db: Db, w: Space) -> dict:
     for c in db.query(Case).filter_by(workspace=w.id, sample=True):
         db.delete(c)
     db.execute(delete(Run).where(Run.workspace == w.id, Run.sample))
     db.flush()
     move_clock(db, w, 0)  # skipping ahead belongs to the demo, so it ends with it
     db.commit()
+    return DONE
 
 
-@app.delete("/api/workspace", status_code=204)
-def delete_everything(db: Db, w: Space) -> None:
+@app.delete("/api/workspace")
+def delete_everything(db: Db, w: Space) -> dict:
     wipe(db, w.id)
     db.commit()
+    return DONE
 
 
 @app.get("/api/accuracy")

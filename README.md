@@ -4,6 +4,8 @@ An agent that catches money you are owed and forgot to chase: failed UPI payment
 
 Show it a message or a document. It works out who owes you, finds the official rule, watches the deadline and prepares the complaint. You confirm the facts and send it yourself.
 
+**[Try it live](https://haq-38wg.onrender.com)** and tap "Explore the demo". The free server sleeps when idle, so the first visit can take a minute.
+
 ![Haq on a phone: home, a late payment, and insights](docs/images/app.png)
 
 **What to look at**

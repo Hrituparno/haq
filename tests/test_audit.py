@@ -106,3 +106,8 @@ def test_no_message_can_stall_the_reader(piece):
 def test_ombudsman_window():
     day = date(2026, 1, 1)
     assert rules.escalate_by("upi_transfer", day) == day + timedelta(days=120)
+
+
+def test_no_endpoint_sends_an_empty_reply():
+    """The live network turned empty 204 replies into errors, though the work had been done."""
+    assert not [r.path for r in app.routes if getattr(r, "status_code", None) == 204]

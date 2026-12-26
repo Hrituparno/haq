@@ -62,7 +62,7 @@ def test_reminder(web):
 
 def test_delete_everything(web):
     web.post("/api/messages", json={"text": UPI})
-    assert web.delete("/api/workspace").status_code == 204
+    assert web.delete("/api/workspace").json() == {"ok": True}
     assert web.get("/api/cases").json()["cases"] == []
 
 
